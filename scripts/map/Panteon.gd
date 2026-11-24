@@ -10,7 +10,7 @@ extends Node3D
 ## Virgen de Santa Mugre (tools/blender/mapa/piezas.py `nicho_virgen`).
 ##
 ## Todo va en MultiMesh: una por pieza y material y por CUADRO, con su distancia de dibujo (las lapidas
-## hasta VER_LAPIDAS, los cajones hasta VER_CAJONES, la ofrenda hasta VER_OFRENDA), y un cuerpo de choques
+## hasta VER_LAPIDAS, los cajones hasta VER_CAJONES, la ofrenda hasta VER_OFRENDA), y un cuerpo de choques (una caja por tramo seguido de fila, no por tumba)
 ## por cuadro. `armar(rect, semilla)` llena un rectangulo en coordenadas locales (filas a lo largo de X,
 ## +Z al sur), sin salirse de `poligono` (si se da) ni meterse en `libres` (la plaza, los andadores).
 ## `armar` junta los datos de una vez y arma los cuadros uno por frame (con `poco_a_poco`).
@@ -96,23 +96,45 @@ func armar(rect: Rect2, semilla: int) -> void:
 		var espalda := z + LARGO          # donde se juntan las cabeceras
 		var x := rect.position.x + PASO / 2.0
 		var hasta_cruce := TRAMO
+		# Choques por tramo de fila (JJ, 2026-11-24): las tumbas son de adorno, asi que cada tramo seguido
+		# de una fila es una sola caja, no una por tumba (eran ~20 000 nodos). desde[lado]: x donde empezo
+		var desde := {-1.0: INF, 1.0: INF}
 		while x + PASO / 2.0 <= rect.end.x:
 			if x - rect.position.x > hasta_cruce:
 				hasta_cruce += TRAMO
+				for lado: float in desde:
+					desde[lado] = _cerrar_tramo(desde[lado], x - PASO / 2.0, espalda, lado)
 				x += CRUCE
 				continue
-			# Una cripta: tres lugares de las dos filas
+			# Una cripta: tres lugares de las dos filas (su caja alta es aparte; el tramo sigue por debajo)
 			if azar.randf() < CRIPTAS and x + 3.0 * PASO <= rect.end.x \
 					and _cabe(Vector2(x + PASO, espalda), Vector2(3.0 * PASO, 2.0 * LARGO)):
 				_cripta(Vector3(x + PASO, 0.0, espalda), azar)
+				for lado: float in desde:
+					if desde[lado] == INF:
+						desde[lado] = x - PASO / 2.0
 				x += 3.0 * PASO
 				continue
-			for lado in [-1.0, 1.0]:
+			for lado: float in [-1.0, 1.0]:
 				if _cabe(Vector2(x, espalda + lado * LARGO * 0.5), Vector2(PASO, LARGO)):
 					_tumba(Vector3(x, 0.0, espalda), lado, azar)
+					if desde[lado] == INF:
+						desde[lado] = x - PASO / 2.0
+				else:
+					desde[lado] = _cerrar_tramo(desde[lado], x - PASO / 2.0, espalda, lado)
 			x += PASO
+		for lado: float in desde:
+			_cerrar_tramo(desde[lado], x - PASO / 2.0, espalda, lado)
 		z += periodo
 	_hacer_lotes()
+
+
+# Una caja de choque para el tramo de fila de `inicio` a `fin` (x) del `lado` de `espalda`; devuelve INF
+# para empezar otro. Cubre los cajones (1 m de alto) y los huecos sin tumba de en medio
+func _cerrar_tramo(inicio: float, fin: float, espalda: float, lado: float) -> float:
+	if inicio != INF and fin > inicio:
+		_choques.append([Vector3((inicio + fin) / 2.0, 0.5, espalda + lado * LARGO * 0.5), Vector3(fin - inicio, 1.0, LARGO), 0.0])
+	return INF
 
 
 # Si un rectangulo (centro, tamano) cae entero en el poligono y fuera de los libres
@@ -147,7 +169,6 @@ func _tumba(espalda: Vector3, lado: float, azar: RandomNumberGenerator) -> void:
 		var t := base.translated(adelante * 0.25)
 		t.basis = t.basis.rotated(t.basis.x.normalized(), azar.randf_range(-0.12, 0.08))
 		_poner_pieza(cruz[0], cruz[1], cruz[2], t)
-		_choques.append([monton.origin + Vector3(0.0, 0.2, 0.0), Vector3(0.9, 0.4, LARGO - 0.4), giro])
 	else:
 		var cual: Array = _pesada(azar)
 		var cajon := base.translated(adelante * (LARGO * 0.5 + 0.05))
@@ -159,7 +180,6 @@ func _tumba(espalda: Vector3, lado: float, azar: RandomNumberGenerator) -> void:
 			t.basis = t.basis.rotated(t.basis.x.normalized(), azar.randf_range(-0.1, 0.06))
 			t.origin.y -= azar.randf_range(0.0, 0.12)
 		_poner_pieza(cual[0], cual[1], cual[2], t)
-		_choques.append([cajon.origin + Vector3(0.0, 0.5, 0.0), Vector3(1.0, 1.0, LARGO), giro])
 	if azar.randi() % OFRENDA == 0:
 		_ofrenda(base.translated(adelante * (LARGO - 0.15)), azar)
 
