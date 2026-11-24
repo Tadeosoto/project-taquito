@@ -56,8 +56,8 @@ func _process(_delta: float) -> void:
 			_zombis.aparecer_turba(OLA_TAMANO)
 
 
-const OLA_CADA := 5.0     # s entre turbas mientras peleas (solo al jugarlo)
-const OLA_TAMANO := 8
+const OLA_CADA := 12.0    # s entre turbas mientras peleas (solo al jugarlo)
+const OLA_TAMANO := 3
 var _oleadas := false
 var _ola_en := 0.0
 var _forzar_dia := false
