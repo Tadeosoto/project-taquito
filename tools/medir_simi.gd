@@ -76,6 +76,10 @@ func _fases() -> void:
 	await _medir("pelea_sin_zombis")
 	# Otra vez: la primera incluye compilar shaders y armar cosas; esta es la de regimen
 	await _medir("pelea_sin_zombis_2")
+	# Lo mismo sin dibujar al Simi: cuanto de lo de arriba es su malla (y sus sombras)
+	_planicie.jefe.visible = false
+	await _medir("pelea_simi_oculto")
+	_planicie.jefe.visible = true
 	# Pelea con la turba al maximo
 	_zombis.aparecer_turba(Zombis.MAX_TOTAL)
 	await get_tree().create_timer(6.0).timeout

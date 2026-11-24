@@ -8,6 +8,7 @@ A comic boss in `map_test`: a 7 m Simi with Serenol skin that dances at night in
   - `tools/personajes/animaciones.gd` adds `Simi_Baile` and `Kick` (UAL1 Source) to `animaciones_humanas.res` (library `"h"`).
   - Rebuild order: fetch `personajes/dr_simi` → `simi_jefe_gltf.py` → `--import` → `separar_simi_jefe.gd` → `animaciones.gd` → `--import`.
   - `SimiSerenol.modelo(alto)` scales him to `ALTO` 7 m (rest height), feet at 0, facing +Z, and plays `h/Simi_Baile`. It swaps the four meshes for copies with the rest pose in `CUSTOM0` (in metres of a 1.75 m Simi, centred on the eyes; `ZombiSerenol.reposo`) and removes the spiky hair: the dark triangles above `PELO_DESDE` of the rest height (JJ: so he isn't the real Simi). Meshes and the three `ShaderMaterial`s (`parte` 0 body, 1 beard, 2 eyes) are shared static caches.
+  - **Low poly (JJ 2026-11-24).** The body (`Object_8`) was 113k skinned triangles and the sun drew it again in each shadow pass: ~470k of the fight's ~540k primitives. `_simplificar` runs `ImporterMesh.generate_lods` on it and keeps the first LOD with at least `CUERPO_TRIANGULOS` (12000 → ~14k drawn) as the body you see, and one with `SOMBRA_TRIANGULOS` (6000 → ~7k) on a `Sombra` sibling that is `SHADOWS_ONLY`; the body and the small pieces don't cast shadows. Fight primitives went 537k → 108k (`tools/medir_simi.tscn`). Automatic LODs didn't help: 7 m and close, Godot always picked LOD 0.
   - Skin: `shaders/simi_serenol.gdshader`. The Panzón/zombie stone plates with Serenol cracks under the white coat:
     - The cracks glow through the cloth as thin vein lines (`venas_bata`), thick at the belly (`centro_panza`, just under the tie) and fading out (`alcance`, `tupido`).
     - The face and hands (pink texels) are stone with one-pixel cracks.
@@ -51,6 +52,7 @@ A comic boss in `map_test`: a 7 m Simi with Serenol skin that dances at night in
   - Dead: `Misiones.matar_jefe("simi")`.
 - **`BarraSimi.gd`**: top-centre bar showing life with the half mark and "Bailando con él: n/12". While you dance, a bottom-centre "¡TE AGARRÓ EL BAILE!" with the escape bar and its cap mark.
 - **Safehouse**: Ctrl+`.` puts him 30 m ahead, already fighting, in a 40 m circle. Zombies come from Z or T (night spawns).
+- **Performance (`debug-simi`)**: `godot --path . --display-driver wayland tools/medir_simi.tscn` measures at night: far away, dancing (seen, no fight), fight with no zombies (twice; the first includes shader compiling), fight with the Simi hidden, fight with the horde (`Zombis.MAX_TOTAL`), horde dancing, and the horde without its physics / animation. One `MEDIR` line per phase with the zombie and dancer count. On this laptop (Iris 640, hot or on battery) fps swing 2× between identical runs: compare primitives and draw calls, not fps. `tools/probar_simi_jefe.tscn` without flags also sends 3 zombies every 12 s while you fight (`OLA_CADA`, `OLA_TAMANO`).
 - **Test**:
   - `godot --path . --headless tools/probar_simi_jefe.tscn -- --prueba` runs 22 checks in `map_test`:
     - day/night presence and his height;
