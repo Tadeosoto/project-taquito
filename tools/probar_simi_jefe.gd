@@ -22,6 +22,10 @@ func _ready() -> void:
 	_zombis = mapa.get_node("Zombis")
 	_misiones = get_node("/root/Misiones")
 	_misiones.es_noche = true
+	var ciclo := get_tree().get_first_node_in_group("ciclo")
+	if ciclo:
+		ciclo.saltar(true)
+		ciclo.retener_noche = true
 	_jugador.global_position = SimiPlanicie.CENTRO + Vector3(90.0, 1.2, 0.0)
 	var args := OS.get_cmdline_user_args()
 	if "--prueba" in args:
