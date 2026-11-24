@@ -780,6 +780,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = movimiento.z + _retroceso.z
 	_retroceso = _retroceso.move_toward(Vector3.ZERO, EMPUJON_FRENA * delta)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVEDAD * delta
+	# Bailando quieto en su puesto (JefeSimi): no hay nada que mover, y move_and_slide de 30 zombis pesa
+	if bailando and is_on_floor() and movimiento == Vector3.ZERO and _retroceso == Vector3.ZERO:
+		return
 	move_and_slide()
 	if es_jefe and estado == Estado.CAMINA and zombis:
 		if not _anunciado and is_instance_valid(jugador) and global_position.distance_to(jugador.global_position) <= JEFE_ANUNCIA:
