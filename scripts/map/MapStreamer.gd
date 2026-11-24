@@ -20,6 +20,10 @@ const MATERIALES_DIR := "res://resources/map/cuadros/materiales/"
 @export var unload_radius := 400.0
 # Cada cuanto (s) se revisa la posicion del jugador
 @export var check_interval := 0.25
+# Hasta donde ve la camara del jugador (m; 0 = no tocarla). La niebla del mapa (0.0196) deja ver ~5 %
+# a 150 m, asi que mas alla no se nota y solo eran draw calls (JJ 2026-11-24: 4000 -> 180, de ~1260 a
+# ~850 en el spawn). El dron (MapDron) tiene su propia camara y su propio alcance
+@export var camara_far := 180.0
 
 var _cuadros := []        # [{archivo, min_x, max_x, min_z, max_z}]
 var _loaded := {}         # archivo -> Node3D
@@ -27,6 +31,16 @@ var _requested := {}      # archivo -> true (cargando en otro hilo)
 var _timer := 0.0
 var _target: Node3D
 var _materiales: Array[ShaderMaterial] = []
+
+
+# target_path suele ser el Dron, no el jugador; el jugador va despues en el arbol y entra a su grupo en
+# su _ready, por eso se espera un cuadro (call_deferred no alcanzaba: cargar cuadros vacia la cola antes)
+func _poner_far() -> void:
+	await get_tree().process_frame
+	var jugador := get_tree().get_first_node_in_group("jugador")
+	var camara := jugador.find_child("Camera3D", true, false) as Camera3D if jugador else null
+	if camara:
+		camara.far = camara_far
 
 
 func _ready() -> void:
@@ -39,6 +53,8 @@ func _ready() -> void:
 	if _target == null:
 		push_error("MapStreamer: falta target_path (el jugador)")
 		return
+	if camara_far > 0.0:
+		_poner_far()
 	_quitar_brinco()
 	# Lo que esta alrededor del spawn se carga de una vez, para que el jugador
 	# no aparezca sin piso
