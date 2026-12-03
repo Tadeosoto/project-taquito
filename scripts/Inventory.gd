@@ -42,27 +42,10 @@ func get_item_count() -> int:
 	return items.size()
 
 
+# La partida empieza con la mochila vacia (JJ, 2026-12-03): de dia te equipas con lo que compras y
+# lo que te dan las misiones del tutorial
 func _ready() -> void:
-	# Agrega los items a "Starting Items"
-# === TEMPORARY TEST ITEMS ===
-	# Replace the paths with the real paths of your item resources.
-	# You can find the path by right-clicking the .tres file → Copy Path.
-	
-	var item1 = load("res://resources/agua_mala.tres") as InventoryItemData
-	var item2 = load("res://resources/taco_pastor.tres") as InventoryItemData
-	# Pa probar
-	var item3 = load("res://resources/productos/machete.tres") as InventoryItemData
-	var item4 = load("res://resources/productos/cinta.tres") as InventoryItemData
-
-	if item1:
-		add_item(item1)
-	if item2:
-		add_item(item2)
-	if item3:
-		add_item(item3)
-	if item4:
-		add_item(item4)
-	# ============================
+	pass
 
 
 # Como al empezar el juego (Partida.gd, el safehouse)
@@ -372,7 +355,7 @@ static func bolsillo_de(item: InventoryItemData) -> String:
 		return ""
 	if item.arrojar > 0:
 		return "lanzar"
-	if item.estampita != "" or item.recarga_segundo_aire:
+	if item.estampita != "" or item.recarga_segundo_aire or item.buff != "":
 		return "buff"
 	if item.curacion > 0:
 		return "curar"
@@ -402,6 +385,11 @@ func usar_buff() -> String:
 	if item == null:
 		return ""
 	var i := _lugar_de(item)
+	if item.buff != "":
+		get_node("/root/Bonos").tomar_buff(item.buff)
+		if not infinito:
+			remove_item(i)
+		return "%s: %s." % [item.item_name, item.efecto]
 	if item.estampita != "":
 		get_node("/root/Bonos").usar_estampita(item.estampita)
 		if not infinito:

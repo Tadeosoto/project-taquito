@@ -99,7 +99,7 @@ Propuesta de Juanjo: **juego de navegador multijugador**: quien entra a la pági
 
 #### 1.2.1 Qué se guarda ahora que no hay partidas ✅ (AG, 2026-11-23: guardar todo en disco)
 
-Ya no hay "reiniciar la partida": **todo se guarda** en `user://partida.cfg` (`scripts/Guardado.gd`) al amanecer, al entrar y salir de una arena, al cruzar una reja de Santa Mugre y al cerrar la ventana. La pantalla de inicio tiene **Continuar** (aparece donde ibas, con la hora) y **Partida nueva** (pide confirmar y borra lo guardado). El safehouse y las escenas de prueba no guardan solos.
+Ya no hay "reiniciar la partida": **todo se guarda**, en una de tres partidas (`user://slots/<n>/`, `scripts/Ranuras.gd`), (`scripts/Guardado.gd`) al amanecer, al entrar y salir de una arena, al cruzar una reja de Santa Mugre y al cerrar la ventana. La pantalla de inicio tiene **Continuar** (aparece donde ibas, con la hora) y **Partida nueva** (pide confirmar y borra lo guardado). El safehouse y las escenas de prueba no guardan solos.
 
 | Sistema | Antes | Ahora |
 |---|---|---|

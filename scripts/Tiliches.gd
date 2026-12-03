@@ -3,7 +3,7 @@ extends Node
 # Autoload `Tiliches`: los materiales del taller (Materiales.gd), aparte del inventario y sin
 # limite, como la lista de materiales de Kingdom Hearts. Los comunes y especiales duran lo que
 # la partida (reiniciar); los TROFEOS se quedan en la vitrina de La Chava entre partidas
-# (user://taller.cfg, seccion "vitrina"). Propuesta de AG (docs/especificaciones.md 4.13).
+# (taller.cfg del slot, seccion "vitrina"). Propuesta de AG (docs/especificaciones.md 4.13).
 #
 # Lo que entra sale abajo a la derecha unos segundos ("+2 Rebaba"), sin tener que abrir nada.
 #
@@ -14,7 +14,7 @@ extends Node
 signal cambio
 signal recibido(id: String, cuantos: int)
 
-const ARCHIVO := "user://taller.cfg"
+const ARCHIVO := "taller.cfg"   # en la carpeta del slot (Ranuras)
 const SECCION := "vitrina"
 const AVISO_DURA := 2.6       # s en pantalla
 const AVISO_JUNTA := 1.2      # s: lo mismo que llega antes de esto se suma al aviso que ya esta
@@ -124,9 +124,18 @@ func gastar(que: Dictionary) -> bool:
 
 # --- La vitrina: los trofeos se guardan ---
 
+# Otro slot (Guardado.usar_ranura): la vitrina es de cada slot
+func recargar_vitrina() -> void:
+	for id: String in cantidades.keys():
+		if Materiales.es_trofeo(id):
+			cantidades.erase(id)
+	_cargar_vitrina()
+	cambio.emit()
+
+
 func _cargar_vitrina() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(ARCHIVO) != OK or not cfg.has_section(SECCION):
+	if cfg.load(Ranuras.ruta(ARCHIVO)) != OK or not cfg.has_section(SECCION):
 		return
 	for id in cfg.get_section_keys(SECCION):
 		if Materiales.es_trofeo(id):
@@ -135,13 +144,13 @@ func _cargar_vitrina() -> void:
 
 func _guardar_vitrina() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(ARCHIVO)   # lo demas del archivo (el rango del taller) se queda
+	cfg.load(Ranuras.ruta(ARCHIVO))   # lo demas del archivo (el rango del taller) se queda
 	if cfg.has_section(SECCION):
 		cfg.erase_section(SECCION)
 	for id: String in cantidades:
 		if Materiales.es_trofeo(id) and cantidades[id] > 0:
 			cfg.set_value(SECCION, id, cantidades[id])
-	cfg.save(ARCHIVO)
+	cfg.save(Ranuras.ruta(ARCHIVO))
 
 
 # Vaciar la vitrina (tecla de prueba del safehouse)

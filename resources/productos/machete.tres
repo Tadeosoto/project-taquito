@@ -9,6 +9,5 @@ item_name = "Machete"
 description = "Recién afilado."
 inspection_model = ExtResource("1_modelo")
 efecto = "Arma cuerpo a cuerpo silenciosa."
-precio = 2
-moneda = 1
+precio = 60
 dano = 12

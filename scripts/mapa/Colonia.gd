@@ -51,6 +51,7 @@ extends Node3D
 
 const PUERTA_RADIO := 0.8
 const CASA_PROPIA := preload("res://scripts/interiores/CasaPropia.gd")
+const TEXTO_DESPIERTAS := "Despiertas en tu casa."
 const CASA_ESCENA := "res://scenes/casa_personaje.tscn"
 const MUEBLES := preload("res://scripts/interiores/MueblesCasa.gd")
 const MapAlumbrado := preload("res://scripts/map/MapAlumbrado.gd")
@@ -724,7 +725,21 @@ func _casa_propia(marca: Dictionary) -> void:
 	var zombis := get_parent().get_node_or_null("Zombis")
 	if zombis:
 		casa.set("zombis_path", zombis.get_path())
+	casa.set("propia", true)
 	add_child(casa)
+	# Partida nueva, desmayo o guardaste adentro: amaneces en tu casa (Guardado.despertar_en_casa)
+	var guardado := get_node_or_null("/root/Guardado")
+	if guardado and guardado.despertar_en_casa:
+		guardado.despertar_en_casa = false
+		_despertar_en.call_deferred(casa)
+
+
+# Unos cuadros despues de armar la escena (Partida ya puso al jugador en su lugar)
+func _despertar_en(casa: Node) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	if is_instance_valid(casa):
+		casa.despertar(TEXTO_DESPIERTAS)
 
 
 # La flecha amarilla de adentro de una reja de la avenida: pisarla regresa al mapa grande (map_test)

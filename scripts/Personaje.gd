@@ -6,7 +6,8 @@ extends Node
 # Propuesta de trabajo de AG, falta que el equipo la vote (docs/especificaciones.md 10.2).
 # Se recuerda entre partidas y reiniciar la partida no lo borra.
 
-const RUTA := "user://personaje.cfg"
+# En la carpeta del slot (Ranuras)
+const ARCHIVO := "personaje.cfg"
 const NOMBRE_MAX := 12
 # `nombre` es tu segundo apodo: el protagonista es Marcial López (docs/lore.md 15), pero nadie
 # lo sabe y la gente le dice el Machetes o el apodo que elijas, al azar (apodo()). Sin apodo,
@@ -103,7 +104,7 @@ var cabeza := 0.5
 var ropa := 0
 var protagonista := 0
 # Otra ruta en las pruebas, para no pisar el personaje de quien juega
-var ruta := RUTA
+var ruta := ""
 
 var _malla_sin_capucha: ArrayMesh
 var _malla_con_capucha: Mesh
@@ -115,8 +116,14 @@ func _ready() -> void:
 
 func cargar() -> void:
 	var archivo := ConfigFile.new()
-	if archivo.load(ruta) != OK:
+	if archivo.load(_ruta()) != OK:
 		nombre = APODO
+		tono = 0.5
+		complexion = 0.5
+		talla = 0.5
+		cabeza = 0.5
+		ropa = 0
+		protagonista = 0
 		return
 	nombre = limpiar_nombre(str(archivo.get_value("personaje", "nombre", "")))
 	tono = clampf(float(archivo.get_value("personaje", "tono", 0.5)), 0.0, 1.0)
@@ -137,7 +144,11 @@ func guardar() -> void:
 	archivo.set_value("personaje", "cabeza", cabeza)
 	archivo.set_value("personaje", "ropa", ropa)
 	archivo.set_value("personaje", "protagonista", protagonista)
-	archivo.save(ruta)
+	archivo.save(_ruta())
+
+
+func _ruta() -> String:
+	return ruta if ruta != "" else Ranuras.ruta(ARCHIVO)
 
 
 # Sin apodo te toca el de fabrica

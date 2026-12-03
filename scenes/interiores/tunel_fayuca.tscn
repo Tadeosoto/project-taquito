@@ -11,7 +11,6 @@
 [ext_resource type="Resource" path="res://resources/productos/cigarros.tres" id="p_cigarros"]
 [ext_resource type="Resource" path="res://resources/productos/bocina.tres" id="p_bocina"]
 [ext_resource type="Resource" path="res://resources/productos/cinta.tres" id="p_cinta"]
-[ext_resource type="Resource" path="res://resources/productos/botiquin.tres" id="p_botiquin"]
 [ext_resource type="Resource" path="res://resources/productos/vaporub.tres" id="p_vaporub"]
 [ext_resource type="Resource" path="res://resources/productos/alcohol.tres" id="p_alcohol"]
 [ext_resource type="Resource" path="res://resources/productos/plata_taxco.tres" id="p_plata"]
@@ -31,7 +30,7 @@ energia_luz = 2.2
 foco_parpadea = false
 luz_mostrador = false
 precio_factor = 0.85
-productos = Array[ExtResource("p_script")]([ExtResource("p_cigarros"), ExtResource("p_bocina"), ExtResource("p_cinta"), ExtResource("p_botiquin"), ExtResource("p_vaporub"), ExtResource("p_alcohol"), ExtResource("p_plata"), ExtResource("p_caguama")])
+productos = Array[ExtResource("p_script")]([ExtResource("p_cigarros"), ExtResource("p_bocina"), ExtResource("p_cinta"), ExtResource("p_vaporub"), ExtResource("p_alcohol"), ExtResource("p_plata"), ExtResource("p_caguama")])
 obra_negra = true
 grafitis = 4
 foco = true

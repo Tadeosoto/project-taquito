@@ -75,6 +75,9 @@ extends Resource
 # Estampita: se usa una vez y dura toda la partida (Bonos.gd). "punto" = +1 punto de
 # habilidad, "defensa" = -5 % de dano, "fuerza" = +5 % de fuerza
 @export var estampita : String = ""
+# Buff de la farmacia (Bonos.tomar_buff, JJ 2026-12-03): "aguante" (llena la barra de los especiales),
+# "recarga", "ataque", "defensa" o "punteria" (duran Bonos.BUFF_DURA s). Va en el bolsillo de buff
+@export var buff : String = ""
 
 # Ademas de curar, vuelve a dejar usar Segundo aire esta noche (Tazos.gd)
 @export var recarga_segundo_aire : bool = false

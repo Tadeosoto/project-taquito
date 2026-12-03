@@ -4,11 +4,14 @@ extends Node3D
 # zombi en la niebla) con el menu encima. Jugar carga el mapa en otro hilo con "Cargando..."
 # en pantalla; Controles y Creditos son pantallas aqui mismo. Se mueve con flechas, control
 # o mouse. Pantalla de 640x480.
-# Con partida guardada (Guardado) sale Continuar (carga la escena donde ibas) y Jugar se vuelve
-# Partida nueva, que pide confirmar y borra lo guardado. Abajo del titulo, el record de noches
+# Jugar abre las tres partidas (Ranuras, JJ 2026-12-03): una con partida sigue donde ibas (Guardado),
+# una vacia empieza una nueva (creador de personaje y despiertas en tu casa de Santa Mugre), y Supr
+# (o Y en el control) borra una, apretandolo dos veces. Abajo del titulo, el record de noches
 # (Noches.record).
 
 const MAPA := "res://scenes/map_test.tscn"
+# Donde empieza una partida nueva: Santa Mugre (scenes/mapa.tscn con PasoColonia.colonia)
+const INICIO_PARTIDA := "res://scenes/mapa.tscn"
 const CREDITOS := "res://CREDITS.md"
 const CREADOR := preload("res://scripts/CreadorPersonaje.gd")
 const PS1 := preload("res://shaders/ps1_combined.gdshader")
@@ -19,9 +22,10 @@ const TITULO := "GUADALAJAJA"
 const SUBTITULO := "No te tomes el agua."
 const FIRMA := "Vibe coded with love"
 const OPCIONES := ["Jugar", "Menú test", "Pruebas", "Controles", "Créditos", "Salir"]
-const CONTINUAR := "Continuar"
-const NUEVA := "Partida nueva"
-const NUEVA_CONFIRMA := "¿Borrar la guardada? (otra vez)"
+const TEXTO_RANURA := "Partida %d · %s · Noche %d · $%d · %s"
+const TEXTO_RANURA_VACIA := "Partida %d · Vacía"
+const TEXTO_RANURA_BORRA := "Partida %d · ¿Borrarla? (otra vez)"
+const TEXTO_RANURAS_AYUDA := "Enter: jugar · Supr: borrar · Esc: volver"
 const TEXTO_RECORD := "Récord: %d noches"
 const TEXTO_CARGANDO := "Cargando..."
 const TEXTO_VOLVER := "Esc: volver"
@@ -49,13 +53,16 @@ const AMBIENTE_ENTRA := 1.5      # s que tarda en subir al abrir
 const AMBIENTE_SALE := 2.0       # s que tarda en apagarse al empezar la partida
 const GEMIDO_CADA := Vector2(12.0, 22.0)   # el rugido es largo: no tan seguido
 
-enum Pantalla { MENU, PERSONAJE, CONTROLES, CREDITOS, CARGANDO }
+enum Pantalla { MENU, RANURAS, PERSONAJE, CONTROLES, CREDITOS, CARGANDO }
 
 var _pantalla := Pantalla.MENU
 var _elegida := 0
 # Las opciones de este menu: OPCIONES, o con partida guardada Continuar + Partida nueva + el resto
 var _lista: Array[String] = []
-var _confirmar_nueva := false
+var _ranuras: VBoxContainer
+var _ranura_textos: Array[Label] = []
+var _ranura := 0
+var _confirmar_borrar := false
 var _a_cargar := MAPA          # la que carga Jugar o Continuar
 var _opciones: Array[Label] = []
 var _capa_menu: CanvasLayer
@@ -78,9 +85,7 @@ func _ready() -> void:
 	# La prueba de La Gotera (scenes/prueba_gotera.tscn) quita los candados de las bocas: aqui vuelven
 	PasoColonia.sin_candados = false
 	_lista.assign(OPCIONES)
-	if Guardado.hay_partida():
-		_lista[0] = NUEVA
-		_lista.insert(0, CONTINUAR)
+	_ranura = Ranuras.actual() - 1
 	_escena()
 	_dither()
 	_interfaz()
@@ -131,6 +136,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_mover(1)
 			elif event.is_action_pressed("ui_accept"):
 				_activar(_elegida)
+		Pantalla.RANURAS:
+			if event.is_action_pressed("ui_up"):
+				_mover_ranura(-1)
+			elif event.is_action_pressed("ui_down"):
+				_mover_ranura(1)
+			elif event.is_action_pressed("ui_accept"):
+				_jugar_ranura(_ranura)
+			elif event.is_action_pressed("ui_cancel"):
+				_volver()
+			elif (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_DELETE, KEY_BACKSPACE]) \
+					or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y):
+				_borrar_ranura(_ranura)
 		Pantalla.CONTROLES:
 			if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):
 				_volver()
@@ -145,7 +162,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _mover(paso: int) -> void:
 	_elegida = wrapi(_elegida + paso, 0, _lista.size())
-	_confirmar_nueva = false
 	_sonar("ui_mover")
 	_marcar()
 
@@ -157,32 +173,18 @@ func _sonar(nombre: String) -> void:
 func _marcar() -> void:
 	for i in _opciones.size():
 		var elegida := i == _elegida
-		var texto := NUEVA_CONFIRMA if _lista[i] == NUEVA and _confirmar_nueva else _lista[i]
-		_opciones[i].text = ("> %s" if elegida else "%s") % texto
+		_opciones[i].text = ("> %s" if elegida else "%s") % _lista[i]
 		_opciones[i].add_theme_color_override("font_color", AMARILLO if elegida else Color.WHITE)
 
 
 func _activar(opcion: int) -> void:
-	if _elegida != opcion:
-		_confirmar_nueva = false
 	_elegida = opcion
 	var cual := _lista[opcion]
-	# Partida nueva con una guardada: la primera vez pregunta
-	if cual == NUEVA and not _confirmar_nueva:
-		_confirmar_nueva = true
-		_sonar("ui_aceptar")
-		_marcar()
-		return
 	_marcar()
-	_sonar("ui_jugar" if cual in [CONTINUAR, NUEVA, "Jugar"] else "ui_aceptar")
+	_sonar("ui_aceptar")
 	match cual:
-		CONTINUAR:
-			_continuar()
-		"Jugar", NUEVA:
-			# Todo como al empezar y sin partida guardada (el record se queda)
-			Guardado.nueva()
-			_a_cargar = MAPA
-			_crear_personaje()
+		"Jugar":
+			_abrir(Pantalla.RANURAS)
 		"Menú test":
 			# Menú principal alternativo: map test, mecánicas y economía de una
 			get_tree().change_scene_to_file("res://scenes/menu_test.tscn")
@@ -195,6 +197,63 @@ func _activar(opcion: int) -> void:
 			_abrir(Pantalla.CREDITOS)
 		"Salir":
 			get_tree().quit()
+
+
+# --- Las tres partidas ---
+
+func _mover_ranura(paso: int) -> void:
+	_ranura = wrapi(_ranura + paso, 0, Ranuras.CUANTAS)
+	_confirmar_borrar = false
+	_sonar("ui_mover")
+	_marcar_ranuras()
+
+
+func _marcar_ranuras() -> void:
+	for i in _ranura_textos.size():
+		var datos := Ranuras.resumen(i + 1)
+		var texto: String
+		if _confirmar_borrar and i == _ranura:
+			texto = TEXTO_RANURA_BORRA % (i + 1)
+		elif datos.is_empty():
+			texto = TEXTO_RANURA_VACIA % (i + 1)
+		else:
+			var nombre: String = datos["nombre"] if datos["nombre"] != "" else "Sin nombre"
+			var segundos := int(datos["segundos"])
+			texto = TEXTO_RANURA % [i + 1, nombre, datos["noche"], datos["pesos"], "%d:%02d h" % [segundos / 3600, (segundos / 60) % 60]]
+		var elegida := i == _ranura
+		_ranura_textos[i].text = ("> %s" if elegida else "%s") % texto
+		_ranura_textos[i].add_theme_color_override("font_color", AMARILLO if elegida else Color.WHITE)
+
+
+# Con partida: sigue donde ibas. Vacia: una nueva, con el creador, en tu casa de Santa Mugre
+func _jugar_ranura(i: int) -> void:
+	_ranura = i
+	_confirmar_borrar = false
+	_sonar("ui_jugar")
+	Guardado.usar_ranura(i + 1)
+	if Guardado.hay_partida():
+		_continuar()
+		return
+	Guardado.nueva()
+	_a_cargar = INICIO_PARTIDA
+	_subpantalla.visible = false
+	_crear_personaje()
+
+
+func _borrar_ranura(i: int) -> void:
+	if Ranuras.resumen(i + 1).is_empty():
+		return
+	if not _confirmar_borrar:
+		_confirmar_borrar = true
+		_sonar("ui_aceptar")
+		_marcar_ranuras()
+		return
+	_confirmar_borrar = false
+	Ranuras.borrar(i + 1)
+	if Ranuras.actual() == i + 1:
+		Guardado.usar_ranura(i + 1)
+	_sonar("ui_cancelar")
+	_marcar_ranuras()
 
 
 # Lo guardado a los autoloads y a cargar la escena donde ibas (sin el creador: ya eres tu)
@@ -211,6 +270,10 @@ func _abrir(pantalla: Pantalla) -> void:
 	_menu.visible = false
 	_subpantalla.visible = true
 	_controles.visible = pantalla == Pantalla.CONTROLES
+	_ranuras.visible = pantalla == Pantalla.RANURAS
+	if pantalla == Pantalla.RANURAS:
+		_confirmar_borrar = false
+		_marcar_ranuras()
 	_creditos.visible = pantalla == Pantalla.CREDITOS
 	if pantalla == Pantalla.CREDITOS:
 		if _creditos_texto.text == "":
@@ -472,6 +535,28 @@ func _interfaz() -> void:
 	controles.offset_bottom = -40.0
 	_controles = controles
 	_subpantalla.add_child(_controles)
+	_ranuras = VBoxContainer.new()
+	_ranuras.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_ranuras.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ranuras.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_ranuras.add_theme_constant_override("separation", 14)
+	_subpantalla.add_child(_ranuras)
+	for i in Ranuras.CUANTAS:
+		var ranura := _texto("", 18, Color.WHITE)
+		ranura.mouse_filter = Control.MOUSE_FILTER_STOP
+		ranura.mouse_entered.connect(func() -> void:
+			if _pantalla == Pantalla.RANURAS and _ranura != i:
+				_ranura = i
+				_confirmar_borrar = false
+				_sonar("ui_mover")
+				_marcar_ranuras())
+		ranura.gui_input.connect(func(event: InputEvent) -> void:
+			if _pantalla == Pantalla.RANURAS and event is InputEventMouseButton and event.pressed \
+					and event.button_index == MOUSE_BUTTON_LEFT:
+				_jugar_ranura(i))
+		_ranuras.add_child(ranura)
+		_ranura_textos.append(ranura)
+	_ranuras.add_child(_texto(TEXTO_RANURAS_AYUDA, 13, AMARILLO))
 	_creditos = ScrollContainer.new()
 	_creditos.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_creditos.offset_left = 20.0

@@ -14,7 +14,7 @@ extends Node
 # Cada comprobacion es un archivo de esta carpeta (extends Comprobacion) con `correr(r)`; `r` es
 # este nodo, con los ayudantes de abajo. Para agregar una: el archivo y su nombre en LISTA.
 
-const LISTA := ["especiales", "noches", "bolsa", "guardado", "capilla", "entrada_jefe", "dialogo", "marro", "menu", "taller", "escenas"]
+const LISTA := ["especiales", "noches", "bolsa", "guardado", "capilla", "entrada_jefe", "dialogo", "marro", "menu", "buffs", "taller", "escenas"]
 const CARPETA := "res://tools/comprobaciones/"
 const RESPALDO := "user://_respaldo_comprobaciones/"
 const ARCHIVOS := ["partida.cfg", "noches.cfg", "libreta.cfg", "taller.cfg", "personaje.cfg"]
@@ -32,6 +32,11 @@ func _ready() -> void:
 
 
 func _correr() -> void:
+	# Lo que guarden las pruebas va a user://slots/prueba/, nunca a una partida del jugador
+	Ranuras.de_prueba = true
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Ranuras.carpeta()))
+	for archivo: String in DirAccess.get_files_at(Ranuras.carpeta()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Ranuras.carpeta() + archivo))
 	var solo := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--solo="):

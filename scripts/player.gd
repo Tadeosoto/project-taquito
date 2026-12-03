@@ -612,7 +612,9 @@ func _ready() -> void:
 	if inventario:
 		inventario.inventory_changed.connect(_mostrar_arma)
 	_mostrar_arma()
-	aplicar_personaje()
+	# Al cargar una escena la vida se queda como venia (partida nueva con 60, cruzar una reja, Continuar):
+	# antes se llenaba en cada _ready
+	aplicar_personaje(false)
 	var tazos := get_node_or_null("/root/Tazos")
 	if tazos:
 		tazos.cambio.connect(aplicar_habilidades)
@@ -633,15 +635,15 @@ func _ready() -> void:
 
 # Tu cuerpo (autoload Personaje): se ve en el modelo y cambia vida, velocidad y golpe. Sobre los
 # valores de la escena, que no son iguales en todas. Encima van las habilidades de los tazos
-# (Tazos.gd). Te deja con la vida llena
-func aplicar_personaje() -> void:
+# (Tazos.gd). Te deja con la vida llena (con `llenar` en false, con la misma fraccion)
+func aplicar_personaje(llenar := true) -> void:
 	var personaje := get_node_or_null("/root/Personaje")
 	if personaje:
 		personaje.vestir(figura)
 		# La estela de tus golpes va con el protagonista (Personaje.ESTELAS)
 		ESTELA.estilo = personaje.estela()
 	_mostrar_arma()
-	_aplicar_cuerpo(true)
+	_aplicar_cuerpo(llenar)
 
 
 # Cuando gastas o regresas puntos: igual, pero te quedas con la misma fraccion de vida
@@ -791,7 +793,10 @@ func _pesada() -> bool:
 
 func _vel_arma() -> float:
 	var arma := _arma()
-	return maxf(arma.velocidad, 0.1) if arma else 1.0
+	# El buff de golpes rapidos de la farmacia (Bonos.factor_ataque)
+	var bonos := get_node_or_null("/root/Bonos")
+	var buff: float = bonos.factor_ataque() if bonos else 1.0
+	return maxf(arma.velocidad, 0.1) * buff if arma else buff
 
 
 # s desde que salio el golpe que va (con _enfriar, que cuenta hacia atras desde _golpe_dura)

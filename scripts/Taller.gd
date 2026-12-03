@@ -4,20 +4,26 @@ extends Node
 # tiliches (Tiliches.gd), pesos (Cartera) y la pieza del tier anterior, que La Chava se queda.
 # El cambalache sube tiliches de nivel: Materiales.CAMBALACHE de uno = 1 del siguiente, de la misma
 # familia, todo lo que alcance de un jalon. Recuerda que piezas has hecho (`hechos`, solo para la
-# marca "hecho" de la lista) en user://taller.cfg, seccion "taller", entre partidas; la vitrina de
+# marca "hecho" de la lista) en taller.cfg del slot (Ranuras), seccion "taller", entre partidas; la vitrina de
 # trofeos la guarda Tiliches.gd en el mismo archivo.
 
 signal cambio
 
-const ARCHIVO := "user://taller.cfg"
+const ARCHIVO := "taller.cfg"   # en la carpeta del slot (Ranuras)
 const SECCION := "taller"
 
 var hechos := {}     # id de receta -> veces que la hiciste
 
 
 func _ready() -> void:
+	recargar()
+
+
+# Otro slot (Guardado.usar_ranura)
+func recargar() -> void:
+	hechos = {}
 	var cfg := ConfigFile.new()
-	if cfg.load(ARCHIVO) != OK:
+	if cfg.load(Ranuras.ruta(ARCHIVO)) != OK:
 		return
 	# Solo las que siguen en la lista (las del taller viejo de seis juegos ya no cuentan)
 	var guardados: Dictionary = cfg.get_value(SECCION, "hechos", {})
@@ -28,11 +34,11 @@ func _ready() -> void:
 
 func _guardar() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(ARCHIVO)   # la vitrina se queda
+	cfg.load(Ranuras.ruta(ARCHIVO))   # la vitrina se queda
 	cfg.set_value(SECCION, "hechos", hechos)
 	if cfg.has_section_key(SECCION, "planos"):
 		cfg.erase_section_key(SECCION, "planos")
-	cfg.save(ARCHIVO)
+	cfg.save(Ranuras.ruta(ARCHIVO))
 
 
 # Lo que cobra La Chava por hacerla. Regateo (Tazos.gd) le baja como a todo lo que se paga

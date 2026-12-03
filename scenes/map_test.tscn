@@ -57,7 +57,6 @@
 [ext_resource type="PackedScene" path="res://scenes/interiores/punto.tscn" id="44_punto"]
 [ext_resource type="PackedScene" uid="uid://copf6g6b47r4d" path="res://scenes/InventoryUI.tscn" id="46_inventario"]
 [ext_resource type="Script" path="res://scripts/WorldItem.gd" id="47_world_item"]
-[ext_resource type="Resource" path="res://resources/productos/botiquin.tres" id="48_botiquin"]
 [ext_resource type="Resource" path="res://resources/productos/gansito.tres" id="49_gansito"]
 [ext_resource type="Resource" path="res://resources/productos/takis.tres" id="50_takis"]
 [ext_resource type="Resource" path="res://resources/productos/mochila_escolar.tres" id="51_mochila_escolar"]
@@ -440,11 +439,6 @@ script = ExtResource("cuicos_gd")
 
 [node name="DropsRaros" type="Node3D" parent="."]
 script = ExtResource("drops_raros_gd")
-
-[node name="ObjetoPrueba1" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 204.58, 0.5, 646.64)
-script = ExtResource("47_world_item")
-item_data = ExtResource("48_botiquin")
 
 [node name="ObjetoPrueba2" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 206.95, 0.5, 648.48)

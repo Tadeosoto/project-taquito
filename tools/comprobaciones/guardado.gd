@@ -36,3 +36,15 @@ func correr(r: Node) -> void:
 	r.ok(guardado.tomar_llegada() is Transform3D and guardado.tomar_llegada() == null, "la llegada sale una vez")
 	guardado.nueva()
 	r.ok(not guardado.hay_partida() and noches.noche == 0, "Partida nueva borra todo")
+	# Los slots (Ranuras): las pruebas escriben en su carpeta, y Partida nueva borra tambien lo que el
+	# slot guarda aparte (personaje) y te manda a despertar a tu casa de Santa Mugre
+	r.ok(guardado.archivo().begins_with("user://slots/prueba/"), "las pruebas guardan en su propia carpeta")
+	var personaje = r.autoload("Personaje")
+	personaje.nombre = "Prueba"
+	personaje.guardar()
+	r.ok(FileAccess.file_exists(Ranuras.ruta("personaje.cfg")), "el personaje se guarda en el slot")
+	guardado.nueva()
+	r.ok(not FileAccess.file_exists(Ranuras.ruta("personaje.cfg")) and personaje.nombre != "Prueba", "Partida nueva borra el personaje del slot")
+	r.ok(guardado.despertar_en_casa and PasoColonia.colonia == "santa_mugre", "Partida nueva: despiertas en tu casa de Santa Mugre")
+	r.ok(r.autoload("Inventory").items.is_empty() and r.autoload("Salud").vida == r.autoload("Salud").VIDA_INICIO, "empiezas con la mochila vacia y 60 de vida")
+	guardado.despertar_en_casa = false

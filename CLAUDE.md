@@ -25,7 +25,7 @@ godot --path . -- --bitacora       # playtest log, user://bitacora/ (scripts/Bit
 
 - **Campaña "Noches de fuera"** (megaplan, JJ, 2026-11-11): Santa Mugre fortress, the outside under Serenol, night water delivery, and two more fortresses. **At session start read `docs/plan-noche.md`, tell JJ "Hoy toca: <first block with unchecked boxes>", and when the block is done tick it and add a row to its session log.** Lore and missions go together (`docs/lore.md`, `docs/misiones.md`).
 
-- **Mission playtest** (JJ, 2026-12-02): **at session start follow "Cómo se usa" in `docs/playtest-y-balance.md` and tell JJ "Sigue: <mission>"**.
+- **Playtest + Día 1** (JJ, 2026-12-03): **at start read "Dónde vamos" in `docs/playtest-y-balance.md` and tell JJ "Hoy toca: <first unchecked>"**.
 - **Protagonist swap** (in `main-testing`): the ninja protagonist is now `el_compa` with retargeted Quaternius clips (see `docs/sistemas/personaje.md`): the swing is the sword clips, the trail follows the weapon tip, and the pistol uses the pistol clips. Store sellers and street walkers are PSX-pack civilians too (see NPC and People); other NPCs stay ninja. Clothes colour for the new model is pending.
 - **Pending fight work (JJ, 2026-11-04)**, listed in Spanish in `docs/pruebas-balance.md` ("Pendientes de la pelea"): a new healing animation (Q, `Player._curarse`; Quaternius has `Consume`), a 10 % chance that a zombie blocks a melee hit (the machete bounces back with a little lag), and a better fight HUD, and a better block sound.
 - **New bosses pending (2026-11-22)**: the pterodactyl (`scripts/ptero/`) and the Simi bailador (`scripts/simi/`) work in their tests but nobody has played them in a window. Pending: their sounds (JJ picks them in Splice; register `ptero_<evento>` / `simi_<evento>` in `Sonidos.ARCHIVOS`, lists in each folder's `CLAUDE.md`), balancing their numbers (`docs/pruebas-balance.md`), and JJ approving the Simi fight video (`~/capturas/simi_bailador_pelea.mp4`, re-recorded on 2026-11-23 with the flying kick, the horde punishment and the new dancer rings).
@@ -135,7 +135,7 @@ By day only: at dusk (`aviso_atardecer`) they hurry and no more appear, at night
   - A node re-enables `_physics_process` when it becomes ready if its script defines it: call `set_physics_process(false)` after `add_child`.
   - **When you add a mechanic, add it to the safehouse too.**
   - **Run `tools/comprobaciones/correr.sh` before merging into `main-testing`**, and give a new system its test there (`docs/sistemas/comprobaciones.md`).
-  - **The game never ends and saves everything** (`Guardado`, `user://partida.cfg`): new run state in an autoload must be added to `Guardado._guardar_autoloads`/`_cargar_autoloads` (and its `reiniciar()` to `Guardado.REINICIAR`), or Continuar loses it. State that must survive a scene change (the night, the death bag) lives in an autoload, not in `Partida`.
+  - **The game never ends and saves everything** (`Guardado`, three slots in `user://slots/<n>/`, `Ranuras`): new run state in an autoload must be added to `Guardado._guardar_autoloads`/`_cargar_autoloads` (and its `reiniciar()` to `Guardado.REINICIAR`), or Continuar loses it. State that must survive a scene change (the night, the death bag) lives in an autoload, not in `Partida`.
 
 ## graphify (narrative graph)
 

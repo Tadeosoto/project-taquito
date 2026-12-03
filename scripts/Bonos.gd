@@ -6,6 +6,10 @@ extends Node
 # (suerte). Encima de las habilidades de los tazos, que siguen en Tazos.gd.
 # Ningun bono lee al Personaje: el tono de piel no cambia el combate (CLAUDE.md).
 #
+# Los buffs de la farmacia (JJ, 2026-12-03; InventoryItemData.buff) son consumibles para un rato
+# dificil: duran BUFF_DURA s, se pueden juntar varios y tomar otro igual vuelve a contar el minuto. El
+# reloj es Time.get_ticks_msec (CLAUDE.md: los timers se atoran con el freno del golpe). No se guardan.
+#
 # Los amuletos puestos no ocupan lugar en el inventario y no se pierden al desmayarte; al
 # reiniciar la partida se van con todo lo demas.
 
@@ -24,6 +28,18 @@ var ropa_tenida: Array = []
 var estampitas := { "defensa": 0, "fuerza": 0, "punto": 0 }
 var levantado := false     # el Collar de la Santa Muerte ya te levanto esta noche (Supervivencia)
 
+const BUFF_DURA := 60.0
+# Lo que hace cada buff mientras dura (numeros para afinar jugando, docs/playtest-y-balance.md 3.6)
+const BUFF_RECARGA := 0.7      # x el tiempo de recarga de las armas a distancia
+const BUFF_ATAQUE := 1.15      # x la velocidad de los golpes
+const BUFF_DEFENSA := 0.8      # x el dano que recibes
+const BUFF_PUNTERIA := 2.0     # x los grados de ayuda de la mira (Pistola.AYUDA)
+# Como se llaman en pantalla
+const BUFF_NOMBRE := {"recarga": "Recarga rápida", "ataque": "Golpes rápidos", "defensa": "Menos daño", "punteria": "Buen tino"}
+# buff -> Time.get_ticks_msec en que se acaba
+var buffs := {}
+var _hud: Label
+
 
 func reiniciar() -> void:
 	puestos = [null, null]
@@ -32,7 +48,70 @@ func reiniciar() -> void:
 	for k in estampitas:
 		estampitas[k] = 0
 	levantado = false
+	buffs.clear()
 	cambio.emit()
+
+
+# --- Buffs ---
+
+# Tomar un buff: "aguante" llena la barra de los especiales de una vez; los demas duran BUFF_DURA s
+func tomar_buff(buff: String) -> void:
+	if buff == "aguante":
+		var jugador := get_tree().get_first_node_in_group("jugador")
+		var estamina = jugador.get("estamina") if jugador else null
+		if estamina:
+			estamina.valor = 1.0
+		return
+	buffs[buff] = Time.get_ticks_msec() + int(BUFF_DURA * 1000.0)
+	set_process(true)
+	cambio.emit()
+
+
+func buff_activo(buff: String) -> bool:
+	return buffs.get(buff, 0) > Time.get_ticks_msec()
+
+
+func factor_recarga() -> float:
+	return BUFF_RECARGA if buff_activo("recarga") else 1.0
+
+
+func factor_ataque() -> float:
+	return BUFF_ATAQUE if buff_activo("ataque") else 1.0
+
+
+func factor_punteria() -> float:
+	return BUFF_PUNTERIA if buff_activo("punteria") else 1.0
+
+
+# Los que se acaban, fuera; y lo que queda de cada uno, arriba a la izquierda bajo la barra de aguante
+func _process(_delta: float) -> void:
+	var ahora := Time.get_ticks_msec()
+	var lineas: Array[String] = []
+	for buff: String in buffs.keys():
+		var queda: int = buffs[buff] - ahora
+		if queda <= 0:
+			buffs.erase(buff)
+			cambio.emit()
+			continue
+		lineas.append("%s %d s" % [BUFF_NOMBRE.get(buff, buff), ceili(queda / 1000.0)])
+	if lineas.is_empty():
+		if _hud:
+			_hud.visible = false
+		set_process(false)
+		return
+	if _hud == null:
+		var capa := CanvasLayer.new()
+		capa.layer = 9
+		add_child(capa)
+		_hud = Label.new()
+		_hud.position = Vector2(10.0, 34.0)
+		_hud.add_theme_font_size_override("font_size", 11)
+		_hud.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+		_hud.add_theme_color_override("font_outline_color", Color.BLACK)
+		_hud.add_theme_constant_override("outline_size", 4)
+		capa.add_child(_hud)
+	_hud.visible = true
+	_hud.text = "\n".join(lineas)
 
 
 # Pone el amuleto en el primer lugar libre. Si estan llenos se quita el mas viejo (el del
@@ -204,6 +283,8 @@ func factor_recibido(de_noche: bool, de_turba: bool, de_fuerte: bool) -> float:
 		f *= 1.0 - suma("turba")
 	if de_fuerte:
 		f *= 1.0 - suma("fuertes")
+	if buff_activo("defensa"):
+		f *= BUFF_DEFENSA
 	return maxf(f, RECIBIDO_MIN)
 
 

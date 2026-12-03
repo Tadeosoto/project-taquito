@@ -3,33 +3,33 @@
 [ext_resource type="Script" path="res://scripts/MisionData.gd" id="1_mision"]
 [ext_resource type="Script" path="res://scripts/PasoMision.gd" id="2_paso"]
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="3_item"]
-[ext_resource type="Resource" path="res://resources/productos/galon_agua.tres" id="4_galon"]
-[ext_resource type="Resource" path="res://resources/productos/tablas.tres" id="5_tablas"]
+[ext_resource type="Resource" path="res://resources/productos/vaporub.tres" id="4_vaporub"]
+[ext_resource type="Resource" path="res://resources/productos/suero_oral.tres" id="5_suero"]
 [ext_resource type="Resource" path="res://resources/productos/takis_tazo.tres" id="6_bolsa"]
 
 [sub_resource type="Resource" id="paso_comprar"]
 script = ExtResource("2_paso")
 tipo = 0
-texto = "Compra 2 galones de agua en la farmacia"
-objetos = Array[ExtResource("3_item")]([ExtResource("4_galon"), ExtResource("4_galon")])
+texto = "Compra un Vaporub en la farmacia"
+objetos = Array[ExtResource("3_item")]([ExtResource("4_vaporub")])
 lugar = "giro:farmacia"
 
 [sub_resource type="Resource" id="paso_entregar"]
 script = ExtResource("2_paso")
 tipo = 1
-texto = "Llévale los galones a la señora"
-objetos = Array[ExtResource("3_item")]([ExtResource("4_galon"), ExtResource("4_galon")])
+texto = "Llévale el Vaporub a la señora"
+objetos = Array[ExtResource("3_item")]([ExtResource("4_vaporub")])
 
 [resource]
 script = ExtResource("1_mision")
 id = "encargo"
 nombre = "Encargo de compras"
 modelo = "mujer_psx"
-oferta = "Joven, tráigame 2 galones de la farmacia. Le pago de más."
+oferta = "Joven, ¿me trae un Vaporub de la farmacia? Ando con la espalda de trapo. Le pago de más."
 aceptada = "Dios se lo pague. Bueno, yo se lo pago."
-recuerda = "2 galones, joven. De la farmacia, no de la llave."
-gracias = "¡Ay, qué bárbaro! Tenga, y llévese estas tablas."
-despedida = "Ya tengo agua para hoy. Vuelva mañana."
+recuerda = "El Vaporub, joven. En la farmacia lo venden, junto a las pastillas."
+gracias = "¡Ay, qué bárbaro! Tenga, y llévese este suero: si se cansa en la noche, se lo toma y sigue dándole. Póngalo en su bolsillo y apriete la X."
+despedida = "Ya con esto aguanto. Vuelva mañana."
 pasos = Array[ExtResource("2_paso")]([SubResource("paso_comprar"), SubResource("paso_entregar")])
 pesos = 100
-premios = Array[ExtResource("3_item")]([ExtResource("5_tablas"), ExtResource("5_tablas"), ExtResource("6_bolsa")])
+premios = Array[ExtResource("3_item")]([ExtResource("5_suero"), ExtResource("6_bolsa")])

@@ -581,7 +581,8 @@ func _expulsar_casquillo(camara: Camera3D) -> void:
 # El zombi vivo mas cercano a la mira, dentro de AYUDA grados, que se vea desde la camara
 func _ayuda(espacio: PhysicsDirectSpaceState3D, excluir: Array[RID], origen: Vector3, hacia: Vector3) -> Zombie:
 	var mejor: Zombie = null
-	var mejor_angulo := deg_to_rad(AYUDA)
+	var bonos := get_node_or_null("/root/Bonos")
+	var mejor_angulo := deg_to_rad(AYUDA * (bonos.factor_punteria() if bonos else 1.0))
 	for zombi: Zombie in Zombie.activos:
 		var pecho := zombi.global_position + Vector3.UP * PECHO
 		var a := pecho - origen
@@ -767,7 +768,9 @@ func _seguir_recarga(delta: float) -> void:
 		if is_inf(_recargando):
 			_recargando = 0.0
 		return
-	_recarga_t += delta
+	# El buff de recarga (Bonos.factor_recarga) corre el reloj de la recarga mas rapido
+	var bonos := get_node_or_null("/root/Bonos")
+	_recarga_t += delta / (bonos.factor_recarga() if bonos else 1.0)
 	if not activa:
 		# Cambiaste de arma a media recarga: termina sin ruido ni cargadores (cartucho por cartucho
 		# se queda con los que ya metio)

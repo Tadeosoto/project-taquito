@@ -39,6 +39,9 @@ const ESCALA := 1.25
 @export_enum("siempre", "noche", "dia") var abierto := "siempre"
 @export var texto_cerrado := "Nadie abre."
 
+## La del jugador (no la de un vecino): ahi despiertas (Guardado.despertar_en_casa)
+@export var propia := false
+
 var _player: Player
 var _zombis: Zombis
 var _area: Area3D
@@ -51,6 +54,7 @@ var _letrero: Label
 
 
 func _ready() -> void:
+	add_to_group("casa_propia")
 	_player = get_node(player_path) as Player
 	_zombis = get_node_or_null(zombis_path) as Zombis
 	_area = _marcador(flecha_en, calle_giro, _entrar)
@@ -105,10 +109,34 @@ func _physics_process(_delta: float) -> void:
 		_limpiar()
 
 
-func _entrar() -> void:
+## Estas adentro (Guardado guarda la puerta de afuera en vez de la casa, que esta ALTURA m arriba)
+func adentro() -> bool:
+	return _casa != null
+
+
+## Donde te deja al salir: frente a la flecha de la calle
+func afuera() -> Transform3D:
+	var flecha := _area.global_transform if _area else Transform3D(Basis(), flecha_en)
+	var calle := flecha.basis.z
+	calle.y = 0.0
+	calle = calle.normalized()
+	return Transform3D(Basis(Vector3.UP, atan2(-calle.x, -calle.z)), flecha.origin + calle * SALIDA_DISTANCIA + Vector3.UP * 1.2)
+
+
+## Amaneces adentro (partida nueva, desmayo, o guardaste aqui): sin fundido de entrada desde la calle
+func despertar(texto := "") -> void:
+	if _casa:
+		return
+	_negro.modulate.a = 1.0
+	await _entrar(true)
+	if texto != "":
+		_mostrar_letrero(texto)
+
+
+func _entrar(despertando := false) -> void:
 	if _ocupado or _casa:
 		return
-	if abierto != "siempre":
+	if abierto != "siempre" and not despertando:
 		var ciclo := get_tree().get_first_node_in_group("ciclo")
 		if ciclo and ciclo.es_noche() != (abierto == "noche"):
 			_letrero.text = "%s\n%s" % [nombre, texto_cerrado]
@@ -139,7 +167,8 @@ func _entrar() -> void:
 		_zombis.espontaneos = false
 	_afuera(false)
 	await _fundir(0.0)
-	_mostrar_letrero(nombre)
+	if not despertando:
+		_mostrar_letrero(nombre)
 	_ocupado = false
 
 

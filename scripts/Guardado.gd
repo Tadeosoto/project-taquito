@@ -3,6 +3,9 @@ extends Node
 # Autoload `Guardado`: la partida en disco (user://partida.cfg), ahora que el juego no se acaba
 # (docs/especificaciones.md 1.2, "Qué se guarda"). Sin class_name: el autoload ya se llama asi.
 #
+# Hay tres partidas (Ranuras, JJ 2026-12-03): cada una en su carpeta user://slots/<n>/, con su
+# personaje, libreta, taller y vitrina; el record de noches es del juego.
+#
 # Guarda lo de todos los autoloads de la partida (inventario, dinero, vida, pedazos de mapa,
 # tazos, tiliches, amuletos, baul, fichas, la noche y la bolsa del desmayo, lo de la campana de
 # Misiones y los jefes vencidos de PasoJefe), la escena del mapa,
@@ -10,12 +13,12 @@ extends Node
 # record de Noches) sigue en sus archivos. No se guardan: los zombis, lo tirado en el piso, las
 # balas en el cargador ni el deterioro.
 #
-# Cuando: al amanecer (Partida), al volver de una pelea de jefe (PasoJefe), al cruzar
+# Cuando: cada AUTOGUARDADO s jugados, al amanecer (Partida), al volver de una pelea de jefe (PasoJefe), al cruzar
 # una reja (PasoColonia) y al cerrar la ventana. Partida nueva (pantalla de inicio) lo borra.
 #
 # Los objetos se guardan por su ruta (resource_path): nadie modifica los InventoryItemData.
 
-const ARCHIVO := "user://partida.cfg"
+const ARCHIVO := "partida.cfg"   # en la carpeta del slot (Ranuras)
 const VERSION := 1
 # Lo que Partida nueva regresa a como empieza el juego (antes Partida._otra_vez)
 const REINICIAR := ["Inventory", "Salud", "Cartera", "PiezasMapa", "Misiones", "Tazos", "Tiliches", "Bonos", "Baul", "Fichas", "Noches"]
@@ -29,9 +32,46 @@ const CAMPANA := ["_hechas_siempre", "puntos_vistos", "guardias_reja", "reja_gua
 
 var _llegada := Transform3D()
 var _hay_llegada := false
+# Segundos jugados en este slot (los que corren con una Partida y sin pausa)
+var jugado := 0.0
+const AUTOGUARDADO := 180.0
+var _desde_guardado := 0.0
+## Al entrar a la colonia, meterte a tu casa (CasaPropia.despertar): partida nueva, desmayo, o
+## guardaste estando adentro. Colonia lo lee y lo apaga
+var despertar_en_casa := false
+# Los autoloads que guardan su propio archivo en el slot: se recargan al cambiar de slot o al borrarlo
+const DEL_SLOT := {"Personaje": "cargar", "Libreta": "recargar", "Taller": "recargar", "Tiliches": "recargar_vitrina"}
 # Las escenas de juego: solo en estas se guarda solo (el safehouse y las pruebas no pisan la
 # partida de verdad; su tecla de prueba pasa `forzar`)
 const ESCENAS := ["res://scenes/map_test.tscn", "res://scenes/mapa.tscn"]
+
+
+func _process(delta: float) -> void:
+	var arbol := get_tree()
+	if not arbol.paused and arbol.get_first_node_in_group("partida") != null:
+		jugado += delta
+		_desde_guardado += delta
+		# Si se cierra a la fuerza (o se cuelga) no se pierde mas que esto
+		if _desde_guardado >= AUTOGUARDADO and not Ranuras.de_prueba:
+			_desde_guardado = 0.0
+			guardar()
+
+
+func archivo() -> String:
+	return Ranuras.ruta(ARCHIVO)
+
+
+## Juega en el slot `n`: lo que se guarda aparte (personaje, libreta, taller) se lee de ahi
+func usar_ranura(n: int) -> void:
+	Ranuras.elegir(n)
+	_recargar_del_slot()
+
+
+func _recargar_del_slot() -> void:
+	for autoload: String in DEL_SLOT:
+		var nodo := get_node_or_null("/root/" + autoload)
+		if nodo and nodo.has_method(DEL_SLOT[autoload]):
+			nodo.call(DEL_SLOT[autoload])
 
 
 func _notification(que: int) -> void:
@@ -40,13 +80,19 @@ func _notification(que: int) -> void:
 
 
 func hay_partida() -> bool:
-	return FileAccess.file_exists(ARCHIVO)
+	return FileAccess.file_exists(archivo())
 
 
-# Borra la partida y deja todo como al empezar (el record de noches se queda)
+# Borra la partida del slot (con su personaje, libreta y vitrina) y deja todo como al empezar
+# (el record de noches se queda). Empiezas dormido en tu casa de Santa Mugre
 func nueva() -> void:
-	if hay_partida():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARCHIVO))
+	Ranuras.borrar()
+	jugado = 0.0
+	despertar_en_casa = true
+	PasoColonia.colonia = "santa_mugre"
+	PasoColonia.lado = ""
+	PasoColonia.fraccion_del_dia = -1.0
+	_recargar_del_slot()
 	for autoload: String in REINICIAR:
 		var nodo := get_node_or_null("/root/" + autoload)
 		if nodo and nodo.has_method("reiniciar"):
@@ -64,6 +110,7 @@ func guardar(forzar := false) -> bool:
 	var escena := arbol.current_scene.scene_file_path
 	var donde: Transform3D
 	var hora := -1.0
+	var cfg_en_casa := false
 	if PasoJefe.desde_juego:
 		# En una pelea de jefe: se guarda como si estuvieras en su entrada del mapa
 		escena = PasoJefe.escena_origen
@@ -78,18 +125,28 @@ func guardar(forzar := false) -> bool:
 		if jugador == null:
 			return false
 		donde = jugador.global_transform
+		# Adentro de tu casa (armada CasaPropia.ALTURA m arriba): se guarda la puerta de afuera y que
+		# estabas adentro
+		var casa := _casa_ocupada()
+		if casa:
+			donde = casa.afuera()
+			cfg_en_casa = casa.get("propia") == true
 		var ciclo := arbol.get_first_node_in_group("ciclo") as Ciclo
 		if ciclo:
 			hora = ciclo.tiempo() / maxf(ciclo.dia_duracion + ciclo.noche_duracion, 0.001)
 	var cfg := ConfigFile.new()
+	cfg.set_value("partida", "en_casa", cfg_en_casa)
+	cfg.set_value("partida", "colonia", PasoColonia.colonia if escena == PasoColonia.MAPA_COLONIA else "")
+	cfg.set_value("partida", "jugado", jugado)
 	cfg.set_value("partida", "version", VERSION)
 	cfg.set_value("partida", "escena", escena)
 	cfg.set_value("partida", "donde", donde)
 	cfg.set_value("partida", "hora", hora)
 	_guardar_autoloads(cfg)
-	var error := cfg.save(ARCHIVO)
+	_desde_guardado = 0.0
+	var error := cfg.save(archivo())
 	if error != OK:
-		push_warning("Guardado: no pude escribir %s (%d)" % [ARCHIVO, error])
+		push_warning("Guardado: no pude escribir %s (%d)" % [archivo(), error])
 		return false
 	return true
 
@@ -149,7 +206,7 @@ func _guardar_autoloads(cfg: ConfigFile) -> void:
 # hora para la escena (`tomar_llegada`, que lee Partida; Ciclo). Regresa la escena a cargar, o "" si no hay
 func cargar() -> String:
 	var cfg := ConfigFile.new()
-	if cfg.load(ARCHIVO) != OK:
+	if cfg.load(archivo()) != OK:
 		return ""
 	for autoload: String in REINICIAR:
 		var nodo := get_node_or_null("/root/" + autoload)
@@ -162,6 +219,14 @@ func cargar() -> String:
 	_llegada = cfg.get_value("partida", "donde", Transform3D())
 	_hay_llegada = _llegada != Transform3D()
 	PasoColonia.fraccion_del_dia = float(cfg.get_value("partida", "hora", -1.0))
+	jugado = float(cfg.get_value("partida", "jugado", 0.0))
+	var colonia := str(cfg.get_value("partida", "colonia", ""))
+	if colonia != "":
+		PasoColonia.colonia = colonia
+	PasoColonia.lado = ""
+	despertar_en_casa = bool(cfg.get_value("partida", "en_casa", false))
+	if despertar_en_casa:
+		_hay_llegada = false
 	return escena
 
 
@@ -293,3 +358,11 @@ func _objeto(ruta) -> InventoryItemData:
 	if texto == "" or not ResourceLoader.exists(texto):
 		return null
 	return load(texto) as InventoryItemData
+
+
+# La CasaPropia en la que estas adentro, o null
+func _casa_ocupada() -> Node:
+	for casa in get_tree().get_nodes_in_group("casa_propia"):
+		if casa.has_method("adentro") and casa.adentro():
+			return casa
+	return null

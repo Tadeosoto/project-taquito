@@ -256,7 +256,7 @@ La colonia o la iglesia pagan por un zombi concreto: el que se comió a alguien,
 | **Pintar bardas** | La cuadrilla | Grafitear N bardas marcadas | Pesos | `Calcomanias.gd` | S |
 | **Cocinar tacos** | El taquero | Minijuego de pedidos en el puesto | Pesos/tacos | UI | M |
 | **Buscar al perro** | Una señora | Seguir ladridos y devolver al perro | Objeto | Seguir | S |
-| **Encargo de compras** | Cualquiera | Comprar una lista en el OXXO y entregarla | Pesos | Tiendas | S |
+| **Encargo de compras** | Una señora | Comprar un Vaporub en la farmacia y llevárselo; te regala un Suero oral (enseña los buffs; JJ 2026-12-03) | Pesos + suero | Tiendas | S |
 | **Cooperativas** | La cuadrilla | Una persona carga, la otra defiende | Pesos | Multijugador | M |
 
 **Tiro al blanco**, ideas concretas: (a) caguamas vacías sobre una barda con resortera o pistola, puntos por tiempo; (b) puesto de feria con patitos; (c) zombis "de práctica" atados. La (a) es la más fácil.

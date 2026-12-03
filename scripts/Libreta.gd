@@ -2,13 +2,13 @@ extends Node
 # La libreta del Nocturno (autoload `Libreta`): lo que sabes de cada bicho. Cada entrada de
 # LibretaEntradas tiene un nivel: 0 no lo conoces, 1 lo viste, 2 peleaste con el, 3 lo mataste.
 # Subir de nivel avisa con un letrerito y un lapiz (`nueva_nota`) y deja una nota sin leer
-# (`sin_leer`) que el inventario marca. Se guarda para siempre en user://libreta.cfg: no se
+# (`sin_leer`) que el inventario marca. Se guarda para siempre en libreta.cfg del slot (Ranuras): no se
 # borra al reiniciar la partida (como el Personaje).
 # Quien llama usa get_node_or_null("/root/Libreta"), porque los scripts de tools/ no ven autoloads.
 
 signal nueva_nota(id: String, nivel: int)
 
-const ARCHIVO := "user://libreta.cfg"
+const ARCHIVO := "libreta.cfg"   # en la carpeta del slot (Ranuras)
 const AVISO_DURA := 3.0
 
 var niveles := {}      # id -> nivel
@@ -98,9 +98,17 @@ func _avisar(id: String, nueva: bool) -> void:
 	Sonidos.tocar(self, "lapiz", -6.0)
 
 
+# Otro slot (Guardado.usar_ranura)
+func recargar() -> void:
+	_cargar()
+
+
 func _cargar() -> void:
+	niveles = {}
+	matados = {}
+	sin_leer = {}
 	var cfg := ConfigFile.new()
-	if cfg.load(ARCHIVO) != OK:
+	if cfg.load(Ranuras.ruta(ARCHIVO)) != OK:
 		return
 	niveles = cfg.get_value("libreta", "niveles", {})
 	matados = cfg.get_value("libreta", "matados", {})
@@ -112,7 +120,7 @@ func _guardar() -> void:
 	cfg.set_value("libreta", "niveles", niveles)
 	cfg.set_value("libreta", "matados", matados)
 	cfg.set_value("libreta", "sin_leer", sin_leer)
-	cfg.save(ARCHIVO)
+	cfg.save(Ranuras.ruta(ARCHIVO))
 
 
 # Para probar: todas las paginas completas, sin avisos (safehouse, Ctrl+B)

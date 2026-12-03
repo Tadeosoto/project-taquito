@@ -79,9 +79,9 @@ func correr(r: Node) -> void:
 	tiliches.reiniciar()
 	r.ok(guardado.guardar(true), "guardar forzado")
 	var cfg := ConfigFile.new()
-	cfg.load("user://partida.cfg")
+	cfg.load(guardado.archivo())
 	cfg.set_value("tiliches", "cantidades", {"rebaba": 3, "trapo": 2, "agua_sucia": 5, "lata": 1})
-	cfg.save("user://partida.cfg")
+	cfg.save(guardado.archivo())
 	guardado.cargar()
 	r.ok(tiliches.cuantos("lata") == 4 and tiliches.cuantos("tela") == 2 and not tiliches.cantidades.has("agua_sucia"),
 		"cargar: rebaba -> lata, trapo -> tela, lo de Agua se pierde")

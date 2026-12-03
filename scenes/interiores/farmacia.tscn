@@ -7,9 +7,11 @@
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="p_script"]
 [ext_resource type="Script" path="res://scripts/interiores/Mostrador.gd" id="4_mostrador"]
 [ext_resource type="Script" path="res://scripts/interiores/Estante.gd" id="4_estante"]
-[ext_resource type="Resource" path="res://resources/productos/botiquin.tres" id="p_botiquin"]
+[ext_resource type="Resource" path="res://resources/productos/suero_oral.tres" id="p_suero_oral"]
+[ext_resource type="Resource" path="res://resources/productos/cafiaspirina.tres" id="p_cafiaspirina"]
+[ext_resource type="Resource" path="res://resources/productos/bebida_energetica.tres" id="p_bebida_energetica"]
+[ext_resource type="Resource" path="res://resources/productos/gotas_ojos.tres" id="p_gotas_ojos"]
 [ext_resource type="Resource" path="res://resources/productos/vaporub.tres" id="p_vaporub"]
-[ext_resource type="Resource" path="res://resources/productos/galon_agua.tres" id="p_galon_agua"]
 
 [node name="Farmacia" type="Node3D"]
 script = ExtResource("1_interior")
@@ -20,7 +22,7 @@ frente = 4.3
 color_muro = Color(0.95, 0.95, 0.93, 1)
 color_piso = Color(0.85, 0.85, 0.85, 1)
 color_luz = Color(0.92, 1, 0.97, 1)
-productos = Array[ExtResource("p_script")]([ExtResource("p_botiquin"), ExtResource("p_vaporub"), ExtResource("p_galon_agua")])
+productos = Array[ExtResource("p_script")]([ExtResource("p_vaporub"), ExtResource("p_suero_oral"), ExtResource("p_cafiaspirina"), ExtResource("p_bebida_energetica"), ExtResource("p_gotas_ojos")])
 
 [node name="Camara" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.99957, 0.0294, 0, -0.0294, 0.99957, 0, 1.35, 4)
