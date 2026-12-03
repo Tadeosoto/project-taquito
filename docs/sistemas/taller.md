@@ -1,50 +1,31 @@
-# Crafting: El Yonke de Don Chava (AG's proposal, spec §4.13; the team hasn't voted on it)
+# Crafting: El Yonke de Don Chava (tier workshop, JJ 2026-11-25; first proposal by AG, spec §4.13)
 
 > Moved from the root `CLAUDE.md` on 2026-11-11, word for word. Keep it in sync with the code; the root keeps only a pointer here.
 
 Kingdom Hearts 1-style synthesis with this world's own items.
 
-> **Redesign decided, not yet coded (JJ, 2026-11-25):** upgrade tiers instead of the six sets: weapon, armour, boots and two amulets; four material families (metal Lata/Varilla/Cobalto 84, Hilacha/Trapo/Cuero, Liga/Hule/Llanta, Frijol rojo/Obsidiana/Cuarzo); each recipe = the previous tier's piece + 4 of its own family + 2 of a secondary one; a 3:1 exchange at La Chava's; no sets, thresholds or blueprints. The full design is `docs/items.md` §4.2. Everything below describes the code as it is now.
-- **Materials:**
-  - `scripts/Materiales.gd` is the static table: 6 families × 3 tiers (COMUN), ESPECIAL and TROFEO, plus the drop rules (`botin`, `chatarra`).
-  - The `Tiliches` autoload (`scripts/Tiliches.gd`, was Morral: a morral is a backpack) holds counts outside the inventory, so materials take no slots. It shows "+2 Rebaba" notices bottom right and resets on restart.
-  - **The cangurera holds the tiliches** (`resources/productos/cangurera.tres`, `InventoryItemData.cangurera`, `Inventory.cangurera`, no slot, kept when fainting, reset on restart). Without it `Tiliches.dar` returns false and warns (`puede_guardar`, `avisar_sin_cangurera`): piles stay on the ground, zombie materials are lost, el punto won't sell Plata de Taxco, the workshop won't make a material, and the Tiliches tab is greyed. Trophies don't need it. You get it from the mission `resources/misiones/cangurera.tres` (2 Jarritos from the abarrotes), which isn't offered once you have one (`Misiones.ya_tienes_el_premio`).
-  - **Trophies persist** in `user://taller.cfg` (section `vitrina`) and are shown at La Chava's, not in your Tiliches: V in the workshop opens the trophy case (`TilichesUI` with `vitrina = true`).
-  - Icons are drawn by `godot --path . --headless -s tools/taller/iconos.gd`.
-- **Where materials come from:**
-  - `Zombie._morir` drops by zone `Deterioro`, night and hunter.
-    - KH-style loot (AG's proposal): `scripts/map/CajaBotin.gd` (`CajaBotin.soltar`) turns the drop into one bouncing box per material, coloured by tier: Suelto purple/gold, Bueno red/silver, Fino blue/white, especial green. The kill's pesos (with Bolsillos and `Bonos`) come out as 1-3 coins.
-    - After 0.35 s of game time they fly to a player within 4 m (Imán: `Habilidades.IMAN_RADIO`) and are collected with the generated `botin` chime and the `recoger` sheet.
-    - Material boxes never fly in without a cangurera; they stay and warn. They last 30 s, at most 24 boxes plus 24 coins.
-    - Meshes, the one unshaded vertex-colour material and the GPUParticles3D sparkle materials are all `static var`, shared by every box.
-    - Group `botin`, cleared by `Partida.reiniciar`. Shift+Z in the safehouse drops a test set (Shift+B is the Libreta's).
-  - `Chatarra.gd` piles beside posts (`Partida._poner_chatarra`), and Alambrón piles in front of obra negra houses (`Partida._poner_obras`, using `MapCasas.es_obra_negra`, a static function called through a preload because MapCasas has no class_name); two of those also hold blueprints.
-  - Plata de Taxco is sold at el punto (`InventoryItemData.material`: a bought or picked-up item goes to the Tiliches).
-- **Trophies:** `scripts/map/Hazanas.gd` (created by Partida, group `hazanas`; `Zombie._morir` calls `zombi_muerto`) gives them at most once per night:
-  - Marca de cazador and Ojo de turba from hunters; Ceniza and Baba verde from burning kills; Chancla de oro from a kill with no weapon;
-  - Tapa del tinaco after a night with no tinaco damage;
-  - Diente del jefe plus the first missing blueprint from the boss;
-  - Casco de GelA and Cobalto from the rare variants (`Zombis._variante` → `Zombie.poner_variante`: a pale "gela" at night, a glowing tougher "cobalto" where `Deterioro.zona` ≥ 0.5).
-- **Recipes:** `scripts/Recetas.gd` lists 31, only equippables (weapons, amulets) plus the two crafted materials: the 8 consumables (5 healing items, 3 estampitas) were cut on 2026-11-25 (JJ: too many recipes). Sets 1–5 open at 0/3/8/13/16 unique items made, and set 6 needs everything plus a blueprint.
-  - `Taller.rango()` only counts ids still in `Recetas.LISTA`, so old saves with the cut recipes don't keep the extra rank.
-  - The estampita (`Bonos.usar_estampita`) and Milagro (`recarga_segundo_aire`) code paths stay, but nothing gives those items now.
-  - The `Taller` autoload keeps the rank (`hechos`) and blueprints in `user://taller.cfg`; restarting a run does **not** reset it.
-  - `hacer(id)` spends materials and pesos (`costo`, with Regateo, never the skin-tone factor).
-  - Crafted items are `resources/taller/*.tres`, written by `tools/taller/objetos.gd`. Their models come from `tools/taller/modelos.gd`: the `melee_psx` pack split per weapon, plus simple shapes recoloured by `tinte`.
+**The tier workshop (JJ, 2026-11-25, coded 2026-12-02; design in `docs/items.md` §4.2).** The six sets, thresholds, blueprints and the old six material families are gone.
+
+- **Tiliches (materials), `scripts/Materiales.gd`:** 4 families, one per equipment slot (`FAMILIAS`, `ESPACIOS`; `METAL`/`TELA`/`HULE`/`AMULETO`) × 3 levels (`NIVELES`): Lata/Varilla/Cobalto 84, Hilacha/Tela/Cuero, Liga/Hule/Llanta, Frijol rojo/Obsidiana/Cuarzo. One ESPECIAL: Plata de Taxco (sold at el punto, `InventoryItemData.material`). TROFEO: Marca de cazador, Ojo de turba, Tapa del tinaco, Diente del jefe, Chancla de oro, Casco de GelA, Escama de la Madre, Corona de flores.
+  - Old saves: `Materiales.VIEJOS` / `actual(id)` map the old ids (rebaba→lata, trapo→tela, cable→hule...) when `Guardado` loads; Lumbre, Agua and the old especiales are dropped. The vitrina only loads ids that are still trophies.
+  - **Drops (`botin`)** are the same all game (zone and night no longer count; the signature keeps them): 75 % one tilich of a random family, 90 % suelto / 9 % bueno / 1 % fino; hunters and the boss roll twice (`TIRADAS_CAZADOR`); the Ojo de venado (`Bonos.drops`) moves 10 points from suelto to bueno. Chatarra piles give 2-4 sueltos. No more alambrón piles, blueprints, baba verde, polvo de Serenol, Ceniza or cobalto zombie.
+  - **Cambalache (`Taller.cambalache(familia, nivel)`):** `CAMBALACHE` (3) of a level → 1 of the next, same family, everything that fits in one go; free. The last tab of `TallerUI`.
+- **Recipes, `scripts/Recetas.gd`:** 24 pieces in 5 lines (`LINEAS`: Filo, Pesadas, Armadura, Botas, Amuletos), each with `tier`, `tres`, `principal`/`secundaria` family, `trofeo` (tier IV) and `anterior`. One formula (`TIERS`): I = 4 + 2 sueltos, $30; II = 4 + 2 buenos + piece I, $80; III = 4 + 2 finos + piece II + 1 Plata, $150; IV = 3 + 2 finos + piece III + its trophy, $300 (`materiales(id)`, `pesos(id)`). Amulets have no previous piece.
+- **`Taller` autoload:** `por_que_no(id)` ("anterior", "cangurera", "materiales", "pesos", "lleno"), `hacer(id)` spends tiliches, pesos (`costo`, Regateo, never skin tone) and the previous piece (`_quitar_pieza`: from the backpack, or from Equipo via `Bonos.soltar_ropa`, even if worn), then `Inventory.add_item` (armour/boots go to Equipo and are worn if the slot is empty). `hechos` (only for the "hecho" mark) persists in `user://taller.cfg`; old ids and the old `planos` key are dropped on load.
+- **New amulet effects (`Bonos`):** `drops` (Ojo de venado), `cura_zombi` (Collar de obsidiana, `Zombie._morir`), `levantarse` (Collar de la Santa Muerte: `Supervivencia._santa_muerte`, once per night, `Bonos.levantado`, saved), `cura` (Listón: `Inventory.usar_curacion` heals 50 % more). New pieces: `resources/taller/femur_cobalto.tres`, `collar_obsidiana.tres`, `collar_santa_muerte.tres`.
+- **The Tiliches autoload (`scripts/Tiliches.gd`)**, the cangurera, the loot boxes (`CajaBotin`) and the vitrina work as before:
+  - Counts outside the inventory; "+2 Lata" notices bottom right; reset on restart. **The cangurera holds the tiliches** (`Inventory.cangurera`, from the mission `resources/misiones/cangurera.tres`); without it `Tiliches.dar` returns false and warns, and the Tiliches tab is greyed. Trophies don't need it and persist in `user://taller.cfg` (section `vitrina`), shown with V at La Chava's.
+  - `CajaBotin.soltar` turns a drop into bouncing boxes coloured by level (Suelto purple/gold, Bueno red/silver, Fino blue/white, especial green) plus 1-3 coins; they fly to you within 4 m (Imán).
+  - Icons: `godot --path . --headless -s tools/taller/iconos.gd` (16 × 16, `textures/materiales/`).
+- **Trophies (`scripts/map/Hazanas.gd`):** Marca de cazador and Ojo de turba from hunters, Chancla de oro from a kill with no weapon, Tapa del tinaco after a night with no tinaco damage, Diente del jefe from the boss, Casco de GelA from the GelA variant (the only rare variant left, `Zombis._variante`). The Escama de la Madre (`PruebaLombrices._gano_pelea`) and the Corona de flores (`PruebaCatrina._gano_pelea`) come from winning those fights, paid or not.
 - **The place:**
-  - **Map:** `scripts/map/YonkeMapa.gd` is a node in `map_test.tscn` at a vacant lot in Parques de Santa Mugre (+Z faces the street), with a sign, a shack, junk and the stores' yellow arrow. It emits `MapPuntos.entrar_negocio` with giro `yonke`, which `Interiores` maps to `scenes/interiores/yonke.tscn`.
-  - **Interior:** `Yonke.gd` (extends `Interior`) with La Chava (`chava_psx` through `Gente.poner_modelo` on a plain Node3D: inside `npc.tscn` it threw null-material errors). It opens `TallerUI.gd` instead of the product carousel, and the chosen item floats on the counter (`Banco`).
-- **Using what you make (`InventoryItemData`):**
-  - **Weapons:** traits `alcance`, `empujon`, `velocidad`, `quema`, read in `Player._atacar`/`_golpear`. The torch calls `Zombie.quemar` (3 s of damage with the barrel-fire sheet).
-  - **Equipar:** reuses the Utilizar slot (`InventoryUI._nombre_utilizar`); `Inventory.arma()` prefers the equipped weapon and otherwise picks the highest damage.
-  - **Amulets:** an `amuleto` dict; "Ponerse" moves the amulet out of the inventory into one of 2 slots in the `Bonos` autoload (the oldest comes back when full).
-  - **Estampitas:** `estampita` lasts the run (no recipe makes one since 2026-11-25).
-  - **How the bonuses combine:** `Bonos` multiplies into life, strength, reach, damage taken (`Player.recibir_dano` now gets the attacker), pesos, tazo luck and the player's lamp.
-  - **Resets:** `Bonos` resets with the run.
+  - **Map:** `scripts/map/YonkeMapa.gd` is a node in `map_test.tscn` at a vacant lot in Parques de Santa Mugre, with the stores' yellow arrow; giro `yonke` → `scenes/interiores/yonke.tscn`.
+  - **Interior:** `Yonke.gd` (extends `Interior`) with La Chava; it opens `TallerUI.gd` (←→ line, ↑↓ piece, Enter make, V vitrina) and the chosen piece floats on the counter. `tools/taller/foto_taller.tscn` takes a picture of each tab.
+- **Using what you make:** weapons use `alcance`, `empujon`, `velocidad`, `quema` (`Player._atacar`); amulets go in the 2 `Bonos` slots; armour and boots are collected in Equipo (`Bonos.ropa`, `docs/sistemas/inventario.md`).
 - **Inventory keys:** **B / RB** (`inventory_tiliches`) opens `TilichesUI.gd`, the materials page (only with a cangurera).
 - **Safehouse:** the yonke is on the left.
-  - Shift+P puts on a cangurera and gives +5 of every material; Y also takes the cangurera off.
+  - Shift+P puts on a cangurera and gives +5 of every tilich; Y also takes the cangurera off.
   - The tazo kid stands near the yonke.
-  - Shift+K raises the rank.
-  - Ctrl+L gives all trophies and blueprints (Shift+L is the Madre del Cárcamo).
-  - Shift+Y makes the workshop forget everything.
+  - Shift+K gives the tier I piece of every line except amulets (to test upgrades).
+  - Ctrl+L gives all trophies (Shift+L is the Madre del Cárcamo).
+  - Shift+Y makes the workshop forget everything (and empties the vitrina).

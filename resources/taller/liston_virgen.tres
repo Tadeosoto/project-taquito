@@ -8,7 +8,7 @@ script = ExtResource("1_item")
 item_name = "Listón de la Virgen"
 description = "Listón azul bendito, amarrado a la muñeca."
 inspection_model = ExtResource("2_modelo")
-efecto = "Amuleto: -20 % de todo el daño"
+efecto = "Amuleto: curarte cura 50 % más"
 amuleto = {
-"defensa": 0.2
+"cura": 0.5
 }

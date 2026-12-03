@@ -4,8 +4,9 @@ extends Node
 # UI escucha esta senal, actualiza en automatico.
 signal inventory_changed
 
-# Lo que se puede hacer con "Combinar" (docs/especificaciones.md 4.5)
-const RECETAS := [preload("res://resources/recetas/machete_reforzado.tres"), preload("res://resources/recetas/molotov.tres"),
+# Lo que se puede hacer con "Combinar" (docs/especificaciones.md 4.5). El machete reforzado ya no
+# (machete + cinta): se hace en el taller de La Chava, tier II (docs/items.md 4.2)
+const RECETAS := [preload("res://resources/recetas/molotov.tres"),
 	preload("res://resources/recetas/molotov_cereza.tres"), preload("res://resources/recetas/bocina_encintada.tres")]
 
 # Cuantos objetos caben sin mochila (docs/especificaciones.md 4.4)
@@ -49,7 +50,7 @@ func _ready() -> void:
 	
 	var item1 = load("res://resources/agua_mala.tres") as InventoryItemData
 	var item2 = load("res://resources/taco_pastor.tres") as InventoryItemData
-	# Pa probar Combinar
+	# Pa probar
 	var item3 = load("res://resources/productos/machete.tres") as InventoryItemData
 	var item4 = load("res://resources/productos/cinta.tres") as InventoryItemData
 
@@ -199,6 +200,10 @@ func usar_curacion(index: int) -> int:
 	var mejoras := get_node_or_null("/root/Mejoras")
 	var antes: int = salud.vida
 	var factor: float = (tazos.factor_curacion() if tazos else 1.0) * (mejoras.factor_curacion() if mejoras and mejoras.activo else 1.0)
+	# El Listón de la Virgen (Bonos "cura")
+	var bonos := get_node_or_null("/root/Bonos")
+	if bonos:
+		factor *= 1.0 + bonos.suma("cura")
 	salud.vida += roundi(item.curacion * factor)
 	var curado: int = salud.vida - antes
 	var registro = get_node_or_null("/root/Registro")

@@ -28,7 +28,6 @@ const VISTAS := [
 ]
 const SAL := "res://resources/productos/sal.tres"
 const MOLOTOV := "res://resources/productos/molotov.tres"
-const DIENTE := "res://resources/productos/diente_madre.tres"
 const ALUMBRADO := preload("res://scripts/map/MapAlumbrado.gd")
 # Entre el barandal de la alberca y el mezzanine, fuera del camino de rampas y escaleras
 const TAMBOS := [Vector3(-8.3, 0, 2.5), Vector3(8.3, 0, -2.5), Vector3(-2.5, 0, -8.3), Vector3(2.5, 0, 8.3)]
@@ -346,6 +345,11 @@ func _gano_pelea() -> void:
 	_gano = true
 	_enjambre.disolver()
 	var texto := "¡La Madre del Cárcamo cayó!"
+	# Su trofeo para el taller (Materiales: lo pide el Machetón del 84), aunque nadie te pague
+	var tiliches := get_node_or_null("/root/Tiliches")
+	if tiliches and tiliches.dar("escama_madre", 1, false):
+		texto += "
+¡Trofeo! Escama de la Madre"
 	# Llegaste por tu cuenta (EntradaJefe, sin mision): nadie te paga esto
 	if not PasoJefe.hay_premio():
 		texto += "\nNadie te encargó esto: no hay quien te pague."
@@ -359,9 +363,6 @@ func _gano_pelea() -> void:
 			var tazo: TazoData = tazos.abrir_bolsa(TazoData.Rareza.HOLO)
 			if tazo:
 				texto += " · tazo holo: %s" % tazo.nombre
-		var inventario := get_node_or_null("/root/Inventory")
-		if inventario and inventario.add_item(load(DIENTE)):
-			texto += " · Diente de la Madre"
 	if PasoJefe.desde_juego:
 		_avisar(texto, 6.0)
 		await get_tree().create_timer(6.0).timeout

@@ -17,10 +17,10 @@ const SALUDO := "¿Qué te armo? Trae material y te hago lo que quieras. Bueno, 
 # Lo que dice La Chava (al azar)
 const LINEAS_HECHO := ["Ahí está. Quedó chido.", "Listo. No me lo vayas a devolver.", "Salió a la primera.",
 	"Soldado y probado. Bueno, soldado.", "Eso. Mi abuelo no lo hubiera hecho mejor."]
-const LINEA_JUEGO := "Ya le estás agarrando la onda. Te voy a enseñar más cosas."
+const LINEAS_CAMBALACHE := ["Va, te lo cambio.", "Tres por uno, como siempre.", "Trato hecho. Ni modo que no."]
 const LINEAS_NO := {
-	"cerrado": "Eso todavía no te lo hago. Tráeme más trabajo primero.",
-	"plano": "Sin el plano ni le muevo. Búscalo.",
+	"anterior": "Tráeme la que ya tienes y te la mejoro. De la nada no sale.",
+	"cambalache": "Con eso no te alcanza ni para uno. Son tres.",
 	"materiales": "No te alcanza el material. Ve a juntar.",
 	"pesos": "Mi trabajo cuesta, eh. No te alcanza.",
 	"lleno": "Ya no te cabe nada. Haz lugar.",
@@ -73,16 +73,6 @@ func mostrar(receta: String) -> void:
 	var item := Recetas.objeto(receta)
 	if item:
 		_objeto = item.crear_modelo(OBJETO_TAMANO)
-	else:
-		# Un material (varilla armada, del 84): su icono en un cuadrito
-		var icono := Materiales.icono(Recetas.material_resultado(receta))
-		if icono:
-			var sprite := Sprite3D.new()
-			sprite.texture = icono
-			sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			sprite.pixel_size = 0.02
-			_objeto = Node3D.new()
-			_objeto.add_child(sprite)
 	if _objeto:
 		_banco.add_child(_objeto)
 

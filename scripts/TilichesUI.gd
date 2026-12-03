@@ -1,8 +1,8 @@
 extends Control
 
 # Los tiliches del inventario (InventoryUI, estado TILICHES; B o RB): los materiales del taller
-# (Tiliches.gd, Materiales.gd), arriba las seis familias en sus tres niveles y luego los
-# especiales. Con `vitrina = true` (antes de add_child) es la vitrina de La Chava (TallerUI, V):
+# (Tiliches.gd, Materiales.gd), arriba las cuatro familias (una por espacio de equipo) en sus
+# tres niveles y luego los especiales. Con `vitrina = true` (antes de add_child) es la vitrina de La Chava (TallerUI, V):
 # solo los trofeos, que se quedan entre partidas. Las flechas mueven un cursor (va a la casilla
 # mas cercana en esa direccion) y abajo sale que es cada uno.
 
@@ -68,7 +68,7 @@ func _armar_materiales() -> void:
 	titulo.position = Vector2(FAMILIA_X, 12.0)
 	titulo.visible = not en_menu
 	add_child(titulo)
-	var sub := _label("Materiales para el taller de La Chava. Van en tu cangurera: no ocupan lugar.", 11, GRIS)
+	var sub := _label("Para el taller de La Chava; en su cambalache, 3 de un nivel = 1 del siguiente.", 11, GRIS)
 	sub.position = Vector2(FAMILIA_X, 46.0 if en_menu else 40.0)
 	add_child(sub)
 	for n in Materiales.NIVELES.size():
@@ -79,6 +79,7 @@ func _armar_materiales() -> void:
 		var y := FILA_Y + f * FILA_ALTO
 		var familia := _label(Materiales.FAMILIAS[f], 12, GRIS)
 		familia.position = Vector2(FAMILIA_X, y)
+		familia.tooltip_text = Materiales.ESPACIOS[f]
 		add_child(familia)
 		for n in Materiales.NIVELES.size():
 			_casilla(Materiales.comun(f, n), Vector2(COLUMNA_X + n * COLUMNA_ANCHO, y), true)

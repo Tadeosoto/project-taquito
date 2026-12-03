@@ -66,7 +66,7 @@ Read the file before changing that system, and keep it in sync with the code. Fi
 - `docs/sistemas/comprobaciones.md`: the headless test suite (`tools/comprobaciones/`): runner, `user://` backup, how to add a test, what each covers.
 - `docs/sistemas/dialogo.md`: the `DialogueBox` every NPC talks through (typewriter, blips, `[feliz]`/`[enojo]`/`[clave]`, pixelfx via `EfectosPixel.hoja_ui`; pauses the tree), from branch `dialogos-test`.
 - `docs/sistemas/tazos.md`: `Tazos`, skills, bags, the reveal, the album.
-- `docs/sistemas/taller.md`: crafting, `Tiliches` and the cangurera, loot boxes, trophies, recipes, El Yonke.
+- `docs/sistemas/taller.md`: crafting by tiers (`docs/items.md` §4.2), the cambalache, `Tiliches` and the cangurera, loot boxes, trophies, recipes, El Yonke.
 - `docs/sistemas/libreta.md`: the bestiary (`Libreta`, entries, page, drawings, unlock hooks).
 - `docs/sistemas/casa.md`: the protagonist's house and the neighbours' houses.
 - `docs/sistemas/sotano.md`: El Sótano, the Gotera's underground casino under Santa Mugre (`Fichas` autoload, EL GORDO machines (`OlPley*` in code) on the cabinet screen, Texas Hold'em with moving cards, blackjack, roulette, baccarat, races, bar, walkers and shady people, the Primo's window, the Silent Hill bathroom with its secret boss (La Desaguadora), the VIP room, Blender room, seats, bottles, tube neon, the lever, casino sounds, 3D card art) and the Blender adorno on every fruit machine (`Maquinita.moneda` for chips).

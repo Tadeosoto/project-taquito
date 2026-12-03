@@ -8,7 +8,6 @@ extends Node3D
 const RADIO := 1.8
 const VISTA := 22.0          # m hasta donde se ve el letrero
 const LEJOS := 70.0          # m hasta donde se dibuja
-const ALAMBRON := Vector2i(1, 2)
 const SHADER := preload("res://shaders/ps1_combined.gdshader")
 const PIEZAS := [
 	# tamano, posicion, giro y, color
@@ -23,10 +22,6 @@ static var _materiales: Array[ShaderMaterial] = []
 
 # Solo para ver (el yonke): sin letrero ni area, no se hurga
 var adorno := false
-# Frente a una casa en obra negra: ademas trae alambron (Partida._poner_obras)
-var obra := false
-# Un plano del taller tirado aqui (Recetas.PLANOS); con su haz para encontrarlo
-var plano := ""
 
 var _player_inside := false
 var _aviso: Label3D
@@ -63,10 +58,6 @@ func _ready() -> void:
 	_pieza(_mallas[-1], _materiales[-1], Vector3(0.45, 0.22, 0.3), 0.0, Vector3(1.2, 0.0, 0.3))
 	if adorno:
 		return
-	if plano != "":
-		var haz := EfectosPixel.cuadro_bucle("haz", PiezaMapa.HAZ_ESCALA, PiezaMapa.HAZ_ALFA)
-		if haz:
-			add_child(haz)
 	_aviso = Label3D.new()
 	_aviso.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_aviso.position.y = 1.2
@@ -117,11 +108,6 @@ func interact() -> void:
 		tiliches.avisar(tiliches.SIN_CANGURERA)
 		return
 	tiliches.dar_varios(Materiales.chatarra())
-	if obra:
-		tiliches.dar("alambron", randi_range(ALAMBRON.x, ALAMBRON.y))
-	if plano != "":
-		get_node("/root/Taller").dar_plano(plano)
-		tiliches.avisar("¡Plano! " + Recetas.PLANOS.get(plano, plano))
 	Sonidos.tocar_suelto(self, "juntar", -6.0, randf_range(0.97, 1.05))
 	var efectos := get_tree().get_first_node_in_group("efectos_pixel")
 	if efectos:
@@ -131,5 +117,4 @@ func interact() -> void:
 
 func _actualizar_aviso() -> void:
 	var tecla := "Espacio" if Input.get_connected_joypads().is_empty() else "X"
-	var que := "Un plano entre la chatarra" if plano != "" else ("Fierros de obra negra" if obra else "Chatarra")
-	_aviso.text = "%s: hurgar" % tecla if _player_inside else que
+	_aviso.text = "%s: hurgar" % tecla if _player_inside else "Chatarra"

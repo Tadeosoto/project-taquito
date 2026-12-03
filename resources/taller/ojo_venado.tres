@@ -8,8 +8,7 @@ script = ExtResource("1_item")
 item_name = "Ojo de venado"
 description = "Semilla con su hilo rojo, contra la envidia y los fuertes."
 inspection_model = ExtResource("2_modelo")
-efecto = "Amuleto: -20 % de daño de cazadores y del jefe, +15 de vida"
+efecto = "Amuleto: mejores drops (+10 % de que un zombi suelte un material bueno)"
 amuleto = {
-"fuertes": 0.2,
-"vida": 15
+"drops": 0.1
 }

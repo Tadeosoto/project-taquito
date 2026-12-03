@@ -698,6 +698,11 @@ func _gano_pelea() -> void:
 	_gano = true
 	create_tween().tween_property(_musica, "volume_db", -60.0, 4.0)
 	var texto := "¡La Mojiganga cayó!"
+	# Su trofeo para el taller (Materiales: lo pide el Fémur con púas de cobalto), aunque nadie te pague
+	var tiliches := get_node_or_null("/root/Tiliches")
+	if tiliches and tiliches.dar("corona_flores", 1, false):
+		texto += "
+¡Trofeo! Corona de flores"
 	var inventario := get_node_or_null("/root/Inventory")
 	# Llegaste por tu cuenta (EntradaJefe, sin mision): nadie te paga esto
 	var premios: Array = [FEMUR, CORONA] if PasoJefe.hay_premio() else []

@@ -25,7 +25,7 @@ func _ready() -> void:
 	inv.cangurera = load("res://resources/productos/cangurera.tres")
 	var til := get_node_or_null("/root/Tiliches")
 	if til:
-		til.dar_varios({"rebaba": 6, "tuerca": 3, "hilacha": 2, "cerillo": 9, "agua_sucia": 1})
+		til.dar_varios({"lata": 6, "varilla": 3, "hilacha": 2, "liga": 9, "frijol_rojo": 1, "cuarzo": 1})
 	var bonos := get_node("/root/Bonos")
 	bonos.puestos = [load("res://resources/taller/escapulario.tres"), load("res://resources/taller/ojo_venado.tres")]
 	bonos.ropa["armadura"] = load("res://resources/equipo/chaleco_llanta.tres")

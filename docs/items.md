@@ -94,12 +94,12 @@
 **Recetas:**
 
 - **Molotov** = botella vacía (de caguama o refresco) + **gasolina** (la gasolinera te llena la botella: **limón** $30 o **cereza** $40, la de cereza quema 1.5 veces más lejos) + **trapo** (ferretería, $10). Gasolinera: el despachador (un civil al azar) junto a una bomba; su flecha amarilla cambia el ángulo y te enseña los precios.
-- **Machete reforzado** = machete + cinta canela.
+- **Machete reforzado:** ya no se combina (machete + cinta); se hace en el taller, tier II de Filo (§4.2).
 - **Agua limpia** = agua sucia + Cloralex (es delito; el Decreto 47 lo prohíbe).
 
-### 4.1 El taller de La Chava 💡🧱 (propuesta de AG; `especificaciones.md` 4.13)
+### 4.1 El taller de antes ❌ (propuesta de AG; reemplazado por el 4.2 el 2026-12-02)
 
-Los datos de verdad están en `scripts/Materiales.gd` (materiales) y `scripts/Recetas.gd` (recetas). Las recetas piden **tiliches** (materiales, que van en la cangurera) y pesos; Regateo baja los pesos.
+Lo que había hasta el 2026-12-02; se queda como historia. Lo que hay en el código es el 4.2.
 
 **Materiales comunes:** seis familias en tres niveles. Se pierden al reiniciar.
 
@@ -143,7 +143,11 @@ Solo se hacen cosas que se equipan (amuletos y armas) y dos materiales; los reme
 
 ---
 
-### 4.2 Rediseño por tiers ✅ (JJ, 2026-11-25; falta programarlo, el 4.1 de arriba es lo que hay en el código)
+### 4.2 El taller por tiers ✅ (JJ, 2026-11-25; programado el 2026-12-02: estos son los tiliches que se quedan para todo)
+
+Los datos de verdad están en `scripts/Materiales.gd` (tiliches, botín), `scripts/Recetas.gd` (las 24 piezas y la fórmula) y `scripts/Taller.gd` (hacer, cambalache). Las recetas piden **tiliches** (van en la cangurera), pesos y la pieza anterior; Regateo baja los pesos. En el taller, ←→ cambian de línea (Filo, Pesadas, Armadura, Botas, Amuletos) y la última pestaña es el **Cambalache**.
+
+**Lo que falta (★):** la Pulsera de San Benito no regenera todavía (solo da +25 vida); el Listón cura 50 % más pero no tarda la mitad (eso es `player.gd`, de JJ); el chaleco de llanta no reduce el arrastre al bloquear; el cargado del Fémur no tumba a todos. Los .tres de lo que se fue siguen en `resources/taller/` sin receta.
 
 **Por qué:** eran demasiadas recetas, los materiales del inicio dejaban de servir al final y abrir los juegos contando "cosas distintas hechas" no se entendía. Ahora hay una sola regla.
 
@@ -162,7 +166,7 @@ Solo se hacen cosas que se equipan (amuletos y armas) y dos materiales; los reme
 - **Cobalto 84** es el drop del final: cae como los demás finos (y sale del cambalache); el zombi de cobalto (la variante que brilla en las obras negras) se quita.
 - **Cambalache de La Chava:** 3 sueltos = 1 bueno y 3 buenos = 1 fino de la misma familia. Así lo del inicio sirve hasta el final.
 - **Cómo caen (todo por cambalache):** el botín no cambia en todo el juego. Cada zombi suelta un material el 75 % de las veces, de una familia al azar: **90 % suelto, 9 % bueno, 1 % fino**. Lo bueno y lo fino se arman con el cambalache; el 1 % de fino directo es la sorpresa (un Cobalto 84 la primera noche).
-  - Los **cazadores** sueltan 2 materiales en vez de 1. El **Ojo de venado** pasa 10 puntos de suelto a bueno (80 / 19 / 1).
+  - Los **cazadores** (y el jefe) tiran dos veces. El **Ojo de venado** pasa 10 puntos de suelto a bueno (80 / 19 / 1).
   - El cambalache convierte **todo lo que alcance de un jalón**, no de 3 en 3.
   - La chatarra de los postes sigue dando de 2 a 4 sueltos.
   - Costo, en sueltos: una línea de I a IV ~123 (6 + 18 + 54 + 45); arma, armadura y botas ~370; los 8 amuletos ~250; todo ~620, unos 800 zombis. Medirlo jugando (`docs/pruebas-balance.md`).
@@ -219,9 +223,9 @@ Solo se hacen cosas que se equipan (amuletos y armas) y dos materiales; los reme
 | IV | Listón de la Virgen | Tela + Marca de cazador | Curarte (Q) cura 50 % más y tarda la mitad |
 | IV | Collar de la Santa Muerte | Metal + Casco de GelA | Si caes, te levantas con 30 % de vida una vez por noche (sin lore: solo amuleto) |
 
-**Trofeos que quedan:** Marca de cazador, Ojo de turba, Tapa del tinaco, Diente del jefe, Chancla de oro y Casco de GelA (la Ceniza se quita), más dos de jefe (JJ, 2026-11-25): la **Escama de la Madre** (una placa del lomo de la Madre del Cárcamo; reemplaza al Diente de la Madre de `diente_madre.tres`) y la **Corona de flores** (de la Mojiganga, al vencerla). Chancla de oro y Diente del jefe ya no los pide ninguna receta.
+**Trofeos:** la Escama de la Madre y la Corona de flores las dan sus peleas al vencerlas (aunque nadie te pague); la Escama ya no es el Diente de la Madre de la mochila. **Trofeos que quedan:** Marca de cazador, Ojo de turba, Tapa del tinaco, Diente del jefe, Chancla de oro y Casco de GelA (la Ceniza se quita), más dos de jefe (JJ, 2026-11-25): la **Escama de la Madre** (una placa del lomo de la Madre del Cárcamo; reemplaza al Diente de la Madre de `diente_madre.tres`) y la **Corona de flores** (de la Mojiganga, al vencerla). Chancla de oro y Diente del jefe ya no los pide ninguna receta.
 
-**Lo que se va:** la combinación machete + cinta (el machete reforzado pasa al taller), la Lámpara, las cadenas, la Herradura, el Brazalete de cobre, la Corona de lata, el Rosario, la Medalla de GelA, el Ojo de venado viejo, la Lanza de varilla, la Coa, la Antorcha y los planos, el trofeo Ceniza y el zombi de cobalto.
+**Lo que se fue (2026-12-02):** la combinación machete + cinta (el machete reforzado pasa al taller), la Lámpara, las cadenas, la Herradura, el Brazalete de cobre, la Corona de lata, el Rosario, la Medalla de GelA, el Ojo de venado viejo, la Lanza de varilla, la Coa, la Antorcha y los planos, el trofeo Ceniza y el zombi de cobalto.
 
 ## 5. Equipo
 

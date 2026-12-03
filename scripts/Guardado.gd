@@ -121,6 +121,7 @@ func _guardar_autoloads(cfg: ConfigFile) -> void:
 	var bonos := get_node("/root/Bonos")
 	cfg.set_value("bonos", "puestos", bonos.puestos.map(func(a) -> String: return _ruta(a)))
 	cfg.set_value("bonos", "estampitas", bonos.estampitas)
+	cfg.set_value("bonos", "levantado", bonos.levantado)
 	cfg.set_value("bonos", "ropa", { "armadura": _ruta(bonos.ropa["armadura"]), "botas": _ruta(bonos.ropa["botas"]) })
 	cfg.set_value("bonos", "ropa_tenida", bonos.ropa_tenida.map(func(x: InventoryItemData) -> String: return _ruta(x)))
 	var baul := get_node("/root/Baul")
@@ -211,8 +212,11 @@ func _cargar_autoloads(cfg: ConfigFile) -> void:
 	tazos.cambio.emit()
 	var tiliches := get_node("/root/Tiliches")
 	var materiales: Dictionary = cfg.get_value("tiliches", "cantidades", {})
+	# Los tiliches de antes (seis familias) pasan a los de ahora (Materiales.actual)
 	for id: String in materiales:
-		tiliches.cantidades[id] = int(materiales[id])
+		var ahora := Materiales.actual(id)
+		if ahora != "" and not Materiales.es_trofeo(ahora):
+			tiliches.cantidades[ahora] = tiliches.cuantos(ahora) + int(materiales[id])
 	tiliches.cambio.emit()
 	var bonos := get_node("/root/Bonos")
 	var puestos: Array = cfg.get_value("bonos", "puestos", ["", ""])
@@ -231,6 +235,7 @@ func _cargar_autoloads(cfg: ConfigFile) -> void:
 	var estampitas: Dictionary = cfg.get_value("bonos", "estampitas", {})
 	for k: String in estampitas:
 		bonos.estampitas[k] = estampitas[k]
+	bonos.levantado = bool(cfg.get_value("bonos", "levantado", false))
 	bonos.cambio.emit()
 	var baul := get_node("/root/Baul")
 	var en_baul: Array = cfg.get_value("baul", "items", [])

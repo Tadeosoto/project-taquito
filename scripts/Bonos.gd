@@ -22,6 +22,7 @@ var ropa := { "armadura": null, "botas": null }
 # Toda la armadura y las botas que has juntado: no van en la mochila, se quedan en Equipo
 var ropa_tenida: Array = []
 var estampitas := { "defensa": 0, "fuerza": 0, "punto": 0 }
+var levantado := false     # el Collar de la Santa Muerte ya te levanto esta noche (Supervivencia)
 
 
 func reiniciar() -> void:
@@ -30,6 +31,7 @@ func reiniciar() -> void:
 	ropa_tenida = []
 	for k in estampitas:
 		estampitas[k] = 0
+	levantado = false
 	cambio.emit()
 
 
@@ -85,6 +87,21 @@ func quitar_ropa(lugar: String) -> InventoryItemData:
 	ropa[lugar] = null
 	cambio.emit()
 	return quitada
+
+
+# La Chava se queda la pieza al mejorarla (Taller.hacer): sale de la coleccion y, si la traias
+# puesta, de su lugar. Regresa si la tenias
+func soltar_ropa(item: InventoryItemData) -> bool:
+	for i in ropa_tenida.size():
+		var otra: InventoryItemData = ropa_tenida[i]
+		if otra == item or (item.resource_path != "" and otra.resource_path == item.resource_path):
+			ropa_tenida.remove_at(i)
+			for lugar: String in ropa:
+				if ropa[lugar] == otra:
+					ropa[lugar] = null
+			cambio.emit()
+			return true
+	return false
 
 
 func quitar(lugar: int) -> InventoryItemData:
@@ -156,6 +173,24 @@ const DEFENSA_MAX := 0.6
 
 func petalos() -> float:
 	return suma("petalos")
+
+
+# El Ojo de venado: fraccion del botin que pasa de suelto a bueno (Materiales.botin)
+func drops() -> float:
+	return suma("drops")
+
+
+# El Collar de obsidiana: cuanto te cura cada zombi que matas (Zombie._morir)
+func cura_zombi() -> int:
+	return roundi(suma("cura_zombi"))
+
+
+# El Collar de la Santa Muerte: si caes, te levantas con LEVANTARSE_VIDA una vez por noche
+const LEVANTARSE_VIDA := 0.3
+
+
+func puede_levantarte() -> bool:
+	return suma("levantarse") > 0.0 and not levantado
 
 
 # Cuanto del golpe te llega: la defensa siempre, lo de noche, lo de turbas (cazadores) y lo de
