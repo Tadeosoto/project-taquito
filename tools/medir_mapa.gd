@@ -72,6 +72,8 @@ func _ready() -> void:
 				_apagar(nombre)
 		elif arg.begins_with("--far="):
 			(_jugador.find_child("Camera3D", true, false) as Camera3D).far = arg.get_slice("=", 1).to_float()
+			# MapStreamer pone su camara_far un cuadro despues: que ponga esta
+			_mapa.get_node("Mapa").camara_far = arg.get_slice("=", 1).to_float()
 		elif arg.begins_with("--capturas="):
 			_capturas = arg.get_slice("=", 1)
 		elif arg.begins_with("--lugar="):

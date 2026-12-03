@@ -22,8 +22,13 @@ func _ready() -> void:
 	_zombis = mapa.get_node("Zombis")
 	_misiones = get_node("/root/Misiones")
 	_misiones.es_noche = true
+	var ciclo := get_tree().get_first_node_in_group("ciclo")
+	if ciclo:
+		ciclo.saltar(true)
+		ciclo.retener_noche = true
 	_jugador.global_position = SimiPlanicie.CENTRO + Vector3(90.0, 1.2, 0.0)
 	var args := OS.get_cmdline_user_args()
+	_oleadas = not ("--prueba" in args or "--video" in args)
 	if "--prueba" in args:
 		_zombis.set_physics_process(false)
 		await _prueba()
@@ -43,8 +48,18 @@ func _process(_delta: float) -> void:
 		if salud:
 			salud.vida = salud.vida_max
 	_mover_camara(_delta)
+	# Para jugarlo: mientras peleas con el Simi llegan turbas seguido (si no, casi no sale ningun zombi)
+	if _oleadas and _zombis and _planicie and _planicie.jefe and _planicie.jefe.activa:
+		_ola_en -= _delta
+		if _ola_en <= 0.0:
+			_ola_en = OLA_CADA
+			_zombis.aparecer_turba(OLA_TAMANO)
 
 
+const OLA_CADA := 12.0    # s entre turbas mientras peleas (solo al jugarlo)
+const OLA_TAMANO := 3
+var _oleadas := false
+var _ola_en := 0.0
 var _forzar_dia := false
 var _sin_dano := true
 

@@ -26,8 +26,12 @@ const PARTES := {"Object_8": 0, "Object_9": 0, "Object_10": 1, "Object_11": 2}
 static var _mallas := {}       # nombre -> ArrayMesh con reposo
 static var _materiales := {}   # parte -> ShaderMaterial
 static var _pies := Vector3.ZERO   # punto entre los pies, en el espacio del esqueleto
+static var _sombra: ArrayMesh = null   # el cuerpo simplificado que solo echa sombra
 static var _alto_sk := 1.0         # alto de reposo en unidades del esqueleto
 
+
+const SOMBRA_TRIANGULOS := 6000
+const CUERPO_TRIANGULOS := 12000   # el cuerpo que se ve; la mesh original son 113k (se escoge el LOD con al menos esto)
 
 static func modelo(alto := ALTO) -> Node3D:
 	var raiz := Node3D.new()
@@ -41,6 +45,16 @@ static func modelo(alto := ALTO) -> Node3D:
 		if _mallas.has(String(m.name)):
 			m.mesh = _mallas[String(m.name)]
 			m.material_override = _materiales[PARTES[String(m.name)]]
+			if m.name == &"Object_8" and _sombra:
+				var sombra := m.duplicate() as MeshInstance3D
+				sombra.name = "Sombra"
+				sombra.mesh = _sombra
+				sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				m.add_sibling(sombra)
+			elif _sombra:
+				# Barba, ojos y la otra pieza son chicos: tampoco echan sombra (la del cuerpo ya los cubre)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# El esqueleto contra la raiz de la botarga (escala 0.01 y corrido del kiosco)
 	var t := _hasta(botarga, sk)
 	var escala := alto / (_alto_sk * t.basis.get_scale().y)
@@ -59,6 +73,28 @@ static func reproductor(simi: Node3D) -> AnimationPlayer:
 
 static func material(parte: int) -> ShaderMaterial:
 	return _materiales.get(parte)
+
+
+# El cuerpo son 113k triangulos con skin y el sol lo volvia a dibujar en cada pasada de sombra (3-4): en
+# la pelea eran ~470k de los ~540k triangulos del cuadro (tools/medir_simi.tscn). La sombra la echa una
+# copia simplificada (SOMBRA_TRIANGULOS) que no se ve; el cuerpo que ves queda igual. Los LODs
+# automaticos no servian: de cerca y de 7 m, Godot siempre escogia la malla entera (JJ 2026-11-24)
+static func _simplificar(malla: ArrayMesh, triangulos: int) -> ArrayMesh:
+	var im := ImporterMesh.new()
+	var arr := malla.surface_get_arrays(0)
+	im.add_surface(malla.surface_get_primitive_type(0), arr, [], {}, null, "", malla.surface_get_format(0))
+	im.generate_lods(25.0, 60.0, [])
+	var mejor := PackedInt32Array()
+	for l in im.get_surface_lod_count(0):
+		var idx := im.get_surface_lod_indices(0, l)
+		if mejor.is_empty() or idx.size() / 3 >= triangulos:
+			mejor = idx
+	if mejor.is_empty():
+		return null
+	arr[Mesh.ARRAY_INDEX] = mejor
+	var simple := ArrayMesh.new()
+	simple.add_surface_from_arrays(malla.surface_get_primitive_type(0), arr, [], {}, malla.surface_get_format(0))
+	return simple
 
 
 static func _hasta(botarga: Node3D, nodo: Node3D) -> Transform3D:
@@ -116,6 +152,12 @@ static func _armar(botarga: Node3D, sk: Skeleton3D) -> void:
 		var nueva := ArrayMesh.new()
 		nueva.add_surface_from_arrays(m.mesh.surface_get_primitive_type(0), arr, [], {}, formato)
 		_mallas[nombre] = nueva
+		if nombre == "Object_8":
+			_sombra = _simplificar(nueva, SOMBRA_TRIANGULOS)
+			# Low poly (JJ 2026-11-24: 113k era demasiado para un PS1)
+			var simple := _simplificar(nueva, CUERPO_TRIANGULOS)
+			if simple:
+				_mallas[nombre] = simple
 	# Los ojos: cada uno es la mitad de la malla de un lado de su centro
 	var ia := Vector3.ZERO
 	var ib := Vector3.ZERO
