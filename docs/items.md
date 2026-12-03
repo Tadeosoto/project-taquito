@@ -188,23 +188,23 @@ Solo se hacen cosas que se equipan (amuletos y armas) y dos materiales; los reme
 | III | Machete de cañero: 22, más rápido | Tela | Bate con clavos: 22, empuja más | Hule |
 | IV | Machetón del 84: 32, rápido, más alcance | Cuarzo + Escama de la Madre | Fémur de Mojiganga con púas de cobalto: 32, empuja muchísimo, el cargado tumba a todos alrededor | Cuarzo + Corona de flores |
 
-**Armadura** (principal: tela):
+**Armadura** (principal: tela). JJ, 2026-11-26: la armadura solo protege (no da vida) y no ocupa la mochila, se junta en Equipo:
 
 | Tier | Pieza | Secundaria | Buff |
 |---|---|---|---|
-| I | Coderas y rodilleras | Hule | +10 vida, −5 % daño |
-| II | Faja de cargador | Metal | +25 vida, −10 % daño |
-| III | Chaleco de llanta | Hule | +40 vida, −15 % daño, al bloquear te arrastran 30 % menos |
-| IV | Chamarra del Machetes | Metal + Tapa del tinaco | +80 vida, −25 % daño |
+| I | Coderas y rodilleras | Hule | −10 % daño |
+| II | Faja de cargador | Metal | −15 % daño |
+| III | Chaleco de llanta | Hule | −20 % daño, al bloquear te arrastran 30 % menos (sin hacer) |
+| IV | Chamarra del Machetes | Metal + Tapa del tinaco | −30 % daño |
 
-**Botas** (principal: hule):
+**Botas** (principal: hule). JJ, 2026-11-26: las botas dan aguante (el de los especiales se llena más rápido), no velocidad:
 
 | Tier | Pieza | Secundaria | Buff |
 |---|---|---|---|
-| I | Tenis de tianguis | Tela | +5 % velocidad |
-| II | Botas de obra | Tela | +10 % velocidad, ruedas más seguido (0.3 s en vez de 0.4) |
-| III | Botas de casquillo | Metal | +10 % velocidad, cada especial gasta 1/4 de aguante en vez de 1/3 |
-| IV | Botas del 84 | Metal + Ojo de turba | +15 % velocidad, especiales a 1/4, la roda esquiva más tiempo |
+| I | Tenis de tianguis | Tela | aguante +15 % |
+| II | Botas de obra | Tela | aguante +30 % |
+| III | Botas de casquillo | Metal | aguante +45 % |
+| IV | Botas del 84 | Metal + Ojo de turba | aguante +60 % |
 
 **Amuletos** (principal: frijol rojo, obsidiana o cuarzo según el tier). Los zombis solo salen de noche, así que no hay efectos "de noche".
 

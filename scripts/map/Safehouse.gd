@@ -134,6 +134,7 @@ O bolsa especial de Takis · Shift+O forzar rareza
 I +5 puntos · Shift+I todos los tazos
 H/T en el inventario: habilidades y álbum"""},
 	{"titulo": "Taller y botín", "efectos": false, "texto": """Shift+P cangurera y +5 de cada material (B en el inventario: tiliches)
+Shift+U armaduras y botas (Equipo: Q/E en el inventario) · X usa el bolsillo de buff (Shift+X sigue siendo la Mojiganga)
 Shift+Z cajitas de botín y monedas enfrente
 Yonke a la izquierda (V adentro: vitrina) · niño de los tazos junto
 Shift+K rango · Ctrl+L trofeos y planos · Shift+Y olvidar el taller
@@ -726,6 +727,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_node("/root/Libreta").olvidar()
 			else:
 				_zombis.aparecer_turba(TURBA_PRUEBA)
+		KEY_U when event.shift_pressed:
+			# Las ocho piezas de armadura y botas (resources/equipo/), para la pestaña Equipo
+			for archivo in DirAccess.get_files_at("res://resources/equipo/"):
+				if archivo.ends_with(".tres") or archivo.ends_with(".tres.remap"):
+					_inventario.add_item(load("res://resources/equipo/" + archivo.trim_suffix(".remap")))
 		KEY_U:
 			for zona in ZonasMapa.cuantas():
 				PiezasMapa.dar(zona)

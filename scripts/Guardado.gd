@@ -101,6 +101,10 @@ func _guardar_autoloads(cfg: ConfigFile) -> void:
 	cfg.set_value("inventario", "mochila", _ruta(inv.mochila))
 	cfg.set_value("inventario", "equipada", _ruta(inv.equipada))
 	cfg.set_value("inventario", "cangurera", _ruta(inv.cangurera))
+	var bolsillos := {}
+	for k: String in inv.bolsillos:
+		bolsillos[k] = _ruta(inv.bolsillos[k])
+	cfg.set_value("inventario", "bolsillos", bolsillos)
 	var cartera := get_node("/root/Cartera")
 	cfg.set_value("cartera", "pesos", cartera.pesos)
 	cfg.set_value("cartera", "agua", cartera.agua)
@@ -117,6 +121,8 @@ func _guardar_autoloads(cfg: ConfigFile) -> void:
 	var bonos := get_node("/root/Bonos")
 	cfg.set_value("bonos", "puestos", bonos.puestos.map(func(a) -> String: return _ruta(a)))
 	cfg.set_value("bonos", "estampitas", bonos.estampitas)
+	cfg.set_value("bonos", "ropa", { "armadura": _ruta(bonos.ropa["armadura"]), "botas": _ruta(bonos.ropa["botas"]) })
+	cfg.set_value("bonos", "ropa_tenida", bonos.ropa_tenida.map(func(x: InventoryItemData) -> String: return _ruta(x)))
 	var baul := get_node("/root/Baul")
 	cfg.set_value("baul", "items", rutas(baul.items))
 	cfg.set_value("baul", "cantidades", Array(baul.cantidades))
@@ -180,6 +186,9 @@ func _cargar_autoloads(cfg: ConfigFile) -> void:
 	inv.mochila = _objeto(cfg.get_value("inventario", "mochila", ""))
 	inv.equipada = _objeto(cfg.get_value("inventario", "equipada", ""))
 	inv.cangurera = _objeto(cfg.get_value("inventario", "cangurera", ""))
+	var bolsillos: Dictionary = cfg.get_value("inventario", "bolsillos", {})
+	for k: String in inv.bolsillos:
+		inv.bolsillos[k] = _objeto(bolsillos.get(k, ""))
 	inv.inventory_changed.emit()
 	var cartera := get_node("/root/Cartera")
 	cartera.pesos = int(cfg.get_value("cartera", "pesos", cartera.pesos))
@@ -209,6 +218,16 @@ func _cargar_autoloads(cfg: ConfigFile) -> void:
 	var puestos: Array = cfg.get_value("bonos", "puestos", ["", ""])
 	for i in mini(puestos.size(), bonos.puestos.size()):
 		bonos.puestos[i] = _objeto(puestos[i])
+	var ropa: Dictionary = cfg.get_value("bonos", "ropa", {})
+	bonos.ropa_tenida = []
+	for ruta: String in cfg.get_value("bonos", "ropa_tenida", []):
+		var pieza = _objeto(ruta)
+		if pieza:
+			bonos.ropa_tenida.append(pieza)
+	for k: String in bonos.ropa:
+		bonos.ropa[k] = _objeto(ropa.get(k, ""))
+		if bonos.ropa[k] and not bonos.tiene_ropa(bonos.ropa[k]):
+			bonos.ropa_tenida.append(bonos.ropa[k])
 	var estampitas: Dictionary = cfg.get_value("bonos", "estampitas", {})
 	for k: String in estampitas:
 		bonos.estampitas[k] = estampitas[k]

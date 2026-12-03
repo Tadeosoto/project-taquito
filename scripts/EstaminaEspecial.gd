@@ -77,7 +77,9 @@ func _physics_process(delta: float) -> void:
 	if _espera > 0.0:
 		_espera -= delta
 	elif valor < 1.0:
-		valor = minf(valor + delta / LLENA_EN, 1.0)
+		# Las botas puestas lo llenan mas rapido (Bonos.factor_aguante)
+		var bonos := get_node_or_null("/root/Bonos")
+		valor = minf(valor + delta * (bonos.factor_aguante() if bonos else 1.0) / LLENA_EN, 1.0)
 	_parpadeo = maxf(_parpadeo - delta, 0.0)
 	_pintar()
 

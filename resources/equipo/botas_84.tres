@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="InventoryItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="1_item"]
+[ext_resource type="PackedScene" path="res://models/taller/botas_84/botas_84.scn" id="2_modelo"]
+
+[resource]
+script = ExtResource("1_item")
+item_name = "Botas del 84"
+description = "De las que ya no hacen. El cuero aguantó lo que la gente no."
+inspection_model = ExtResource("2_modelo")
+efecto = "Botas: el aguante se llena 60 % más rápido"
+amuleto = {
+"aguante": 0.6
+}
+ropa = "botas"
+tier = 4

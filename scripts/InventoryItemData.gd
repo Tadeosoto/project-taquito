@@ -66,6 +66,12 @@ extends Resource
 # (mas pesos por zombi), suerte (mejores tazos), arrojable, alcance (fracciones) y luz (true)
 @export var amuleto : Dictionary = {}
 
+# Armadura o botas (el rediseño por tiers, docs/items.md 4.2): "armadura" o "botas" va en su lugar
+# de Bonos (no en los de amuleto) y da lo de `amuleto` mientras la traes puesta. "" = no es ropa
+@export var ropa : String = ""
+# Su nivel en la linea (1-4) y la pagina de Equipo; 0 = sin nivel
+@export_range(0, 4) var tier : int = 0
+
 # Estampita: se usa una vez y dura toda la partida (Bonos.gd). "punto" = +1 punto de
 # habilidad, "defensa" = -5 % de dano, "fuerza" = +5 % de fuerza
 @export var estampita : String = ""
@@ -82,7 +88,11 @@ extends Resource
 
 
 func es_amuleto() -> bool:
-	return not amuleto.is_empty()
+	return not amuleto.is_empty() and ropa == ""
+
+
+func es_ropa() -> bool:
+	return ropa != ""
 
 
 # Lo que se gasta se apila en un solo lugar del inventario (Inventory.MAX_PILA)

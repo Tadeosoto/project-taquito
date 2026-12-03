@@ -15,15 +15,20 @@ const TINTA := Color(0.13, 0.12, 0.16)
 const TINTA_CLARA := Color(0.38, 0.36, 0.38)
 const PLUMA := Color(0.72, 0.12, 0.1)
 const AMARILLO := Color(1.0, 0.85, 0.1)
-const HOJA := Rect2(214.0, 18.0, 412.0, 430.0)
-const LISTA_X := 12.0
+const HOJA_SOLA := Rect2(214.0, 18.0, 412.0, 430.0)
+const HOJA_MENU := Rect2(226.0, 64.0, 386.0, 372.0)   # abajo del selector Bestiario | Diario
 const LISTA_Y := 60.0
 const LISTA_ALTO := 34.0
 const LISTA_ANCHO := 196.0
 # Renglones que caben; si traes mas, la lista se recorre con la elegida
 const RENGLONES := 10
 
+# Dentro del menu de pausa (InventoryUI la pone antes de add_child): sin fondo, titulo ni ayuda
+# propios, que ya los pone el marco cafe con su barra de pestañas
+var en_menu := false
 var elegido := 0
+var HOJA := HOJA_SOLA
+var LISTA_X := 12.0
 # La primera que se ve en la lista
 var _desde := 0
 var _renglones: Array[Label] = []
@@ -51,15 +56,20 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = TEMA
+	if en_menu:
+		HOJA = HOJA_MENU
+		LISTA_X = 24.0
 	var fondo := ColorRect.new()
 	fondo.color = ESCRITORIO
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.visible = not en_menu
 	add_child(fondo)
 	var encabezado := _label("DIARIO", 16, PAPEL)
 	encabezado.position = Vector2(16.0, 14.0)
+	encabezado.visible = not en_menu
 	add_child(encabezado)
 	_cuenta = _label("", 10, Color(0.7, 0.66, 0.58))
-	_cuenta.position = Vector2(16.0, 34.0)
+	_cuenta.position = Vector2(26.0, 46.0) if en_menu else Vector2(16.0, 34.0)
 	add_child(_cuenta)
 	for i in RENGLONES:
 		var renglon := _label("", 11, TINTA)
@@ -105,6 +115,7 @@ func _ready() -> void:
 	add_child(_aviso)
 	var ayuda := _label("Flechas: elegir · Enter: seguir esta · Esc: regresar", 10, Color(0.7, 0.66, 0.58))
 	ayuda.position = Vector2(12.0, 456.0)
+	ayuda.visible = not en_menu
 	add_child(ayuda)
 	visible = false
 
@@ -143,7 +154,7 @@ func manejar(event: InputEvent) -> bool:
 	else:
 		return false
 	_aviso.text = ""
-	Sonidos.tocar(self, "lapiz", -8.0, 1.4)
+	Sonidos.tocar(self, "menu_hoja", -4.0)
 	_actualizar()
 	return true
 
@@ -155,7 +166,7 @@ func _seguir() -> void:
 		_aviso.text = "Ahorita estás en otra cosa: acábala primero." if Misiones.en_lugar() \
 				else "Traes las manos ocupadas: acaba esta primero."
 		return
-	Sonidos.tocar(self, "ui_aceptar", -6.0)
+	Sonidos.tocar(self, "menu_elegir", -6.0)
 	ver_en_mapa.emit()
 
 
