@@ -36,6 +36,7 @@ Registro="*res://scripts/Registro.gd"
 Noches="*res://scripts/Noches.gd"
 Guardado="*res://scripts/Guardado.gd"
 ModoAlta="*res://scripts/ModoAlta.gd"
+Bitacora="*res://scripts/Bitacora.gd"
 
 [display]
 

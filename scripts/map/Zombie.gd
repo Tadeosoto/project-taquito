@@ -186,6 +186,7 @@ const CAZADOR_VELOCIDAD := 1.4
 const DERECHO := 4.0        # m: tan cerca del blanco ya va derecho, sin campo
 const LEJOS_AHORRA := 25.0  # m: mas lejos del jugador decide cada TICKS_LEJOS
 const TICKS_LEJOS := 3
+const MUEVE_LEJOS := 3     # mas lejos de LEJOS_AHORRA se mueve (move_and_slide) cada tantos ticks
 const TICKS_SEPARAR := 4
 # Enjambre (docs/pruebas-enjambre.md): que no caminen en fila india por la
 # rejilla de CampoFlujo. Siguen el campo ADELANTE celdas y, si ese punto se ve, van derecho a
@@ -324,6 +325,8 @@ var _anunciado := false     # el jefe ya azoto el piso al llegar
 var _charco: MeshInstance3D
 var _charco_desde := -1.0
 var _tick := 0
+var _turno_mover := 0          # MUEVE_LEJOS: le toca moverse cuando llega a 0
+var _sin_mover := 0.0          # s juntados sin moverse (lejos)
 var _empuje := Vector3.ZERO
 var _ultimo := Vector3.ZERO
 var _dano := DANO
@@ -360,6 +363,7 @@ func _ready() -> void:
 	var tamano := 1.0
 	set_process(false)
 	_tick = randi() % TICKS_SEPARAR
+	_turno_mover = randi() % MUEVE_LEJOS
 	if not gordo():
 		tamano = randf_range(ALTO_VARIA.x, ALTO_VARIA.y)
 	if es_jefe:
@@ -642,6 +646,10 @@ func despertar(lugar: Vector3, con_prisa: bool) -> void:
 	collision_layer = 2
 	# La capa 3 son las barricadas: el jugador pasa, ellos no. Y entre ellos no se enciman
 	collision_mask = 1 | EntradaRefugio.CAPA | CAPA_ZOMBIS
+	# move_and_slide es lo que mas pesa de una horda: 3 resbalones y sin la consulta extra de pegarse
+	# al piso (el mapa es casi plano; en bajadas da brinquitos y la gravedad lo regresa)
+	max_slides = 3
+	floor_snap_length = 0.0
 	_refugio = get_tree().get_first_node_in_group("refugio") as Refugio
 	_tinaco = get_tree().get_first_node_in_group("tinaco_defensa") as TinacoDefensa
 	_vida = _vida_max()
@@ -856,10 +864,28 @@ func _physics_process(delta: float) -> void:
 	velocity.z = movimiento.z + _retroceso.z
 	_retroceso = _retroceso.move_toward(Vector3.ZERO, EMPUJON_FRENA * delta)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVEDAD * delta
-	# Bailando quieto en su puesto (JefeSimi): no hay nada que mover, y move_and_slide de 30 zombis pesa
-	if bailando and is_on_floor() and movimiento == Vector3.ZERO and _retroceso == Vector3.ZERO:
+	# Quieto en el piso (pegando, esperando turno, bailando con el Simi): no hay nada que mover, y
+	# move_and_slide es lo que mas pesa de una horda (~120-270 us cada uno contra un cuadro del mapa)
+	if is_on_floor() and movimiento.length_squared() < 0.0001 and _retroceso == Vector3.ZERO:
+		_sin_mover = 0.0
 		return
-	move_and_slide()
+	# Lejos del jugador se mueve cada MUEVE_LEJOS ticks, con el tiempo que junto: ahi no se nota
+	if MUEVE_LEJOS > 1 and is_instance_valid(jugador) and estado == Estado.CAMINA \
+			and global_position.distance_squared_to(jugador.global_position) > LEJOS_AHORRA * LEJOS_AHORRA:
+		_sin_mover += delta
+		_turno_mover = (_turno_mover + 1) % MUEVE_LEJOS
+		if _turno_mover != 0:
+			return
+		var factor := _sin_mover / delta
+		_sin_mover = 0.0
+		velocity.x *= factor
+		velocity.z *= factor
+		move_and_slide()
+		velocity.x /= factor
+		velocity.z /= factor
+	else:
+		_sin_mover = 0.0
+		move_and_slide()
 	if es_jefe and estado == Estado.CAMINA and zombis:
 		if not _anunciado and is_instance_valid(jugador) and global_position.distance_to(jugador.global_position) <= JEFE_ANUNCIA:
 			_anunciado = true

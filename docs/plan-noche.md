@@ -248,7 +248,7 @@ Un modelo para cada tilich y cada cosa que se craftea del rediseño por tiers (`
 - [x] **S9** `MuroColonia` a datos, para varias fortalezas: `resources/map/fortalezas.json` (Santa Mugre, La Gotera y GelA) (M)
 - [x] **S10** Defensa externa: la escena `defensa_tinaco.tscn` ya se juega desde el mapa (ENTRAR_A con `escena`, vía `PasoJefe`) con bocinas y dos camionetas que se van (L)
 - [x] **S11** Camioneta de reparto con ruta que los zombis atacan (L)
-- [ ] **S12** Medir FPS tras cada sistema (S) · 2026-11-24: medido y bisecado (`docs/pruebas-balance.md` "Cuadros por segundo después de mezclar testing-juanjo"): la horda cae por el pelo de las zombis (`edf427e`, `PeloZombi`) y el día por los cuicos (`0c0c1c4`); falta decidir con JJ cómo aligerarlos
+- [ ] **S12** Medir FPS tras cada sistema (S) · 2026-11-24: medido y bisecado (`docs/pruebas-balance.md` "Cuadros por segundo después de mezclar testing-juanjo"): la horda cae por el pelo de las zombis (`edf427e`, `PeloZombi`) y el día por los cuicos (`0c0c1c4`); falta decidir con JJ cómo aligerarlos · 2026-12-02 (JJ con Claude): **aligerados, falta medirlos en la máquina de Alan**: el pelo va en un shader (`shaders/pelo_zombi.gdshader`, sin CPU por cuadro), los zombis quietos o lejanos se saltan `move_and_slide` y con 3 resbalones sin pegarse al piso (horda de 30 en la laptop de JJ: 12/11 → 45/34 FPS), y de los cuicos lo caro era el cerdito del minimapa (~0.3 ms por cuico), ahora una textura, igual que los puntos de zombi de la defensa
 
 ### Fase P: lugares en `map_test`
 

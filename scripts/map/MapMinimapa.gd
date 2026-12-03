@@ -204,13 +204,16 @@ func _dibujar_zombis(centro: Vector2, limite: float) -> void:
 	var tazos := get_node_or_null("/root/Tazos")
 	if not zombis_siempre and (tazos == null or not tazos.tiene("ojo_halcon")):
 		return
+	# Pintado una vez (como el cerdito): dos circulos por zombi eran 2 llamadas cada uno, y en la
+	# defensa (zombis_siempre) con una horda de 30 pesaban
+	if _punto_zombi == null:
+		_punto_zombi = _pintar_punto(2.5, 1.6, ZOMBI_COLOR)
 	for zombi: Node3D in get_tree().get_nodes_in_group("zombis"):
 		if zombi.get("estado") == 3 or zombi.is_in_group("cuicos"):   # Zombie.Estado.MUERTO
 			continue
 		var p := _a_pantalla(Vector2(zombi.global_position.x, zombi.global_position.z))
 		if p.length() < limite:
-			_marcas.draw_circle(centro + p, 2.5, NEGRO)
-			_marcas.draw_circle(centro + p, 1.6, ZOMBI_COLOR)
+			_marcas.draw_texture_rect(_punto_zombi, Rect2(centro + p - Vector2(2.5, 2.5), Vector2(5.0, 5.0)), false)
 
 
 # Lo que se marca solo (grupo "marca_minimapa", con `marca_color`): la flecha a la arena de un
@@ -229,6 +232,8 @@ func _dibujar_grupo(centro: Vector2, limite: float) -> void:
 
 # Los cuicos de dia (Cuicos.gd, M7b): un cerdito rosa en un circulo y su cono de vista, siempre
 func _dibujar_cuicos(centro: Vector2, limite: float) -> void:
+	if _cerdo == null:
+		_cerdo = _pintar_cerdo()
 	for cuico: Node3D in get_tree().get_nodes_in_group("cuicos"):
 		if not cuico.visible or not cuico.vivo():
 			continue
@@ -247,17 +252,63 @@ func _dibujar_cuicos(centro: Vector2, limite: float) -> void:
 		_marcas.draw_colored_polygon(cono, CONO_ALERTA if activo else CONO_COLOR)
 		if p.length() > limite:
 			continue
-		var c := centro + p
-		# Orejas, cara y trompa
-		for lado in [-1.0, 1.0]:
-			_marcas.draw_colored_polygon(PackedVector2Array([c + Vector2(lado * 4.5, -1.5), c + Vector2(lado * 4.0, -6.0), c + Vector2(lado * 1.2, -4.0)]), CERDO_OSCURO)
-		_marcas.draw_circle(c, 4.8, NEGRO)
-		_marcas.draw_circle(c, 4.0, CERDO_COLOR)
-		_marcas.draw_circle(c + Vector2(0.0, 1.2), 1.9, CERDO_OSCURO)
-		_marcas.draw_circle(c + Vector2(-0.7, 1.2), 0.45, NEGRO)
-		_marcas.draw_circle(c + Vector2(0.7, 1.2), 0.45, NEGRO)
-		_marcas.draw_circle(c + Vector2(-1.6, -1.2), 0.5, NEGRO)
-		_marcas.draw_circle(c + Vector2(1.6, -1.2), 0.5, NEGRO)
+		_marcas.draw_texture_rect(_cerdo, Rect2(centro + p - CERDO_CENTRO, CERDO_TAMANO), false)
+
+
+# El cerdito del cuico, pintado una vez en una textura: dibujado con 2 poligonos y 7 circulos por
+# cuico costaba ~0.3 ms por cuico por cuadro (en la laptop de JJ) y 9 llamadas de dibujo
+const CERDO_TAMANO := Vector2(12.0, 14.0)    # px del minimapa
+const CERDO_CENTRO := Vector2(6.0, 8.0)      # donde cae la cara dentro de la textura
+const CERDO_FINO := 4                        # pixeles de la textura por pixel del minimapa
+static var _cerdo: ImageTexture
+static var _punto_zombi: ImageTexture
+
+
+# Un punto con orilla negra, como draw_circle(borde, NEGRO) y draw_circle(radio, color)
+static func _pintar_punto(borde: float, radio: float, color: Color) -> ImageTexture:
+	var lado := int(ceil(borde * 2.0)) * CERDO_FINO
+	var img := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+	for y in lado:
+		for x in lado:
+			var q := (Vector2(x, y) + Vector2(0.5, 0.5)) / CERDO_FINO - Vector2(borde, borde)
+			var c := Color(0, 0, 0, 0)
+			if q.length() <= borde:
+				c = NEGRO
+			if q.length() <= radio:
+				c = color
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+static func _pintar_cerdo() -> ImageTexture:
+	var w := int(CERDO_TAMANO.x) * CERDO_FINO
+	var h := int(CERDO_TAMANO.y) * CERDO_FINO
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var orejas := []
+	for lado in [-1.0, 1.0]:
+		orejas.append(PackedVector2Array([Vector2(lado * 4.5, -1.5), Vector2(lado * 4.0, -6.0), Vector2(lado * 1.2, -4.0)]))
+	for y in h:
+		for x in w:
+			# El punto en px del minimapa, con la cara en el origen (como lo dibujaba _dibujar_cuicos)
+			var q := (Vector2(x, y) + Vector2(0.5, 0.5)) / CERDO_FINO - CERDO_CENTRO
+			var color := Color(0, 0, 0, 0)
+			for oreja in orejas:
+				if Geometry2D.is_point_in_polygon(q, oreja):
+					color = CERDO_OSCURO
+			if q.length() <= 4.8:
+				color = NEGRO
+			if q.length() <= 4.0:
+				color = CERDO_COLOR
+			if q.distance_to(Vector2(0.0, 1.2)) <= 1.9:
+				color = CERDO_OSCURO
+			for ojo in [Vector2(-0.7, 1.2), Vector2(0.7, 1.2)]:
+				if q.distance_to(ojo) <= 0.45:
+					color = NEGRO
+			for ojo in [Vector2(-1.6, -1.2), Vector2(1.6, -1.2)]:
+				if q.distance_to(ojo) <= 0.5:
+					color = NEGRO
+			img.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(img)
 
 
 # Iconos del minimapa de la colonia: entradas de tunel (T), subidas a azotea (A), salidas a
