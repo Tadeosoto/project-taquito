@@ -4,8 +4,9 @@ extends Node
 # UI escucha esta senal, actualiza en automatico.
 signal inventory_changed
 
-# Lo que se puede hacer con "Combinar" (docs/especificaciones.md 4.5)
-const RECETAS := [preload("res://resources/recetas/machete_reforzado.tres"), preload("res://resources/recetas/molotov.tres"),
+# Lo que se puede hacer con "Combinar" (docs/especificaciones.md 4.5). El machete reforzado ya no
+# (machete + cinta): se hace en el taller de La Chava, tier II (docs/items.md 4.2)
+const RECETAS := [preload("res://resources/recetas/molotov.tres"),
 	preload("res://resources/recetas/molotov_cereza.tres"), preload("res://resources/recetas/bocina_encintada.tres")]
 
 # Cuantos objetos caben sin mochila (docs/especificaciones.md 4.4)
@@ -21,6 +22,10 @@ static var infinito := false
 
 # El arma que elegiste con "Equipar" (sigue en `items`); null = la de mas dano
 var equipada: InventoryItemData = null
+
+# Los bolsillos (pagina Mochila): lo que sale con una tecla sin abrir la mochila. "curar" (Q),
+# "buff" (inventory_buff) y "lanzar" (3). Es el objeto, no el lugar; si ya no lo traes no cuenta
+var bolsillos := { "curar": null, "buff": null, "lanzar": null }
 
 # La cangurera puesta (no ocupa lugar): sin ella no puedes guardar tiliches (Tiliches.gd)
 var cangurera: InventoryItemData = null
@@ -45,7 +50,7 @@ func _ready() -> void:
 	
 	var item1 = load("res://resources/agua_mala.tres") as InventoryItemData
 	var item2 = load("res://resources/taco_pastor.tres") as InventoryItemData
-	# Pa probar Combinar
+	# Pa probar
 	var item3 = load("res://resources/productos/machete.tres") as InventoryItemData
 	var item4 = load("res://resources/productos/cinta.tres") as InventoryItemData
 
@@ -67,6 +72,7 @@ func reiniciar() -> void:
 	mochila = null
 	equipada = null
 	cangurera = null
+	bolsillos = { "curar": null, "buff": null, "lanzar": null }
 	_ready()
 	inventory_changed.emit()
 
@@ -113,6 +119,8 @@ func cabe(item: InventoryItemData) -> bool:
 		return false
 	if item.cangurera:
 		return cangurera == null
+	if item.es_ropa():
+		return true
 	var i := _lugar_de(item) if item.apilable() else -1
 	if i >= 0:
 		return cantidades[i] < MAX_PILA
@@ -148,6 +156,10 @@ func arma() -> InventoryItemData:
 # Lo que mejor llena `falta` de vida: la curacion mas chica que la llene; si ninguna
 # alcanza, la mas grande. -1 si no traes nada que cure (Player._curarse, tecla Q)
 func mejor_curacion(falta: int) -> int:
+	# Lo que pusiste en el bolsillo de curar va primero
+	var del_bolsillo := bolsillo("curar")
+	if del_bolsillo and del_bolsillo.curacion > 0:
+		return _lugar_de(del_bolsillo)
 	var mejor := -1
 	for i in items.size():
 		var item := items[i]
@@ -188,6 +200,10 @@ func usar_curacion(index: int) -> int:
 	var mejoras := get_node_or_null("/root/Mejoras")
 	var antes: int = salud.vida
 	var factor: float = (tazos.factor_curacion() if tazos else 1.0) * (mejoras.factor_curacion() if mejoras and mejoras.activo else 1.0)
+	# El Listón de la Virgen (Bonos "cura")
+	var bonos := get_node_or_null("/root/Bonos")
+	if bonos:
+		factor *= 1.0 + bonos.suma("cura")
 	salud.vida += roundi(item.curacion * factor)
 	var curado: int = salud.vida - antes
 	var registro = get_node_or_null("/root/Registro")
@@ -243,6 +259,12 @@ func add_item(item: InventoryItemData) -> bool:
 		return false
 	if item.cangurera:
 		cangurera = item
+	elif item.es_ropa():
+		# La armadura y las botas van a Equipo, no a la mochila (Bonos.ropa_tenida)
+		var bonos := get_node_or_null("/root/Bonos")
+		if bonos:
+			bonos.juntar_ropa(item)
+		return true
 	elif item.apilable() and _lugar_de(item) >= 0:
 		cantidades[_lugar_de(item)] += 1
 	else:
@@ -309,6 +331,89 @@ func poner_amuleto(index: int) -> void:
 		items.append(quitado)
 		cantidades.append(1)
 	inventory_changed.emit()
+
+
+# "Ponerse" armadura o botas: sale del inventario a su lugar en Bonos y la que traias regresa
+func poner_ropa(index: int) -> void:
+	var item := get_item(index)
+	var bonos := get_node_or_null("/root/Bonos")
+	if item == null or not item.es_ropa() or bonos == null:
+		return
+	# Solo pasa con una partida de antes: la ropa ya no se guarda en la mochila
+	_quitar_lugar(index)
+	bonos.poner_ropa(item)
+	inventory_changed.emit()
+
+
+# Quitarse un amuleto (lugar 0/1) o la ropa ("armadura"/"botas") desde Equipo: regresa a la
+# mochila si cabe. false si no cabe
+func quitar_puesto(lugar: Variant) -> bool:
+	var bonos := get_node_or_null("/root/Bonos")
+	if bonos == null:
+		return false
+	# La ropa se queda en la coleccion de Equipo
+	if lugar is String:
+		return bonos.quitar_ropa(lugar) != null
+	if esta_lleno() and not infinito:
+		return false
+	var quitado: InventoryItemData = bonos.quitar(lugar)
+	if quitado == null:
+		return false
+	items.append(quitado)
+	cantidades.append(1)
+	inventory_changed.emit()
+	return true
+
+
+# Lo que va en cada bolsillo: curar lo que cura, lanzar lo que se avienta (InventoryItemData.arrojar)
+# y buff lo que dura (estampitas, el Milagro)
+static func bolsillo_de(item: InventoryItemData) -> String:
+	if item == null:
+		return ""
+	if item.arrojar > 0:
+		return "lanzar"
+	if item.estampita != "" or item.recarga_segundo_aire:
+		return "buff"
+	if item.curacion > 0:
+		return "curar"
+	return ""
+
+
+# Pone el objeto en su bolsillo (otra vez lo saca). Regresa el bolsillo, o "" si no va en ninguno
+func al_bolsillo(item: InventoryItemData) -> String:
+	var cual := bolsillo_de(item)
+	if cual == "":
+		return ""
+	bolsillos[cual] = null if bolsillos[cual] == item else item
+	inventory_changed.emit()
+	return cual
+
+
+# El objeto del bolsillo si todavia lo traes, o null
+func bolsillo(cual: String) -> InventoryItemData:
+	var item: InventoryItemData = bolsillos.get(cual)
+	return item if item and _lugar_de(item) >= 0 else null
+
+
+# La tecla del bolsillo de buff (inventory_buff, InventoryUI): usa lo que trae. Regresa el aviso, o
+# "" si no habia nada
+func usar_buff() -> String:
+	var item := bolsillo("buff")
+	if item == null:
+		return ""
+	var i := _lugar_de(item)
+	if item.estampita != "":
+		get_node("/root/Bonos").usar_estampita(item.estampita)
+		if not infinito:
+			remove_item(i)
+		return "%s: %s." % [item.item_name, item.efecto]
+	if item.recarga_segundo_aire:
+		var tazos := get_node_or_null("/root/Tazos")
+		if tazos:
+			tazos.segundo_aire_usado = false
+		usar_curacion(i)
+		return "%s: vuelves a tener Segundo aire." % item.item_name
+	return ""
 
 
 # Combina los items de dos posiciones. Si hay receta gasta uno de cada uno, agrega el

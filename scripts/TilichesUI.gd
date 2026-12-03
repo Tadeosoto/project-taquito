@@ -1,8 +1,8 @@
 extends Control
 
 # Los tiliches del inventario (InventoryUI, estado TILICHES; B o RB): los materiales del taller
-# (Tiliches.gd, Materiales.gd), arriba las seis familias en sus tres niveles y luego los
-# especiales. Con `vitrina = true` (antes de add_child) es la vitrina de La Chava (TallerUI, V):
+# (Tiliches.gd, Materiales.gd), arriba las cuatro familias (una por espacio de equipo) en sus
+# tres niveles y luego los especiales. Con `vitrina = true` (antes de add_child) es la vitrina de La Chava (TallerUI, V):
 # solo los trofeos, que se quedan entre partidas. Las flechas mueven un cursor (va a la casilla
 # mas cercana en esa direccion) y abajo sale que es cada uno.
 
@@ -19,6 +19,9 @@ const CAJITA := 64.0         # ancho de cada especial y trofeo
 
 var elegido := 0
 var vitrina := false
+# Dentro del menu de pausa (InventoryUI la pone antes de add_child): sin fondo, titulo ni ayuda
+# propios, que ya los pone el marco cafe con su barra de pestañas
+var en_menu := false
 var _casillas: Array[Dictionary] = []   # id, centro, icono (TextureRect), cuantos (Label), nombre (Label o null)
 var _cursor: Panel
 var _detalle: Label
@@ -31,6 +34,7 @@ func _ready() -> void:
 	var fondo := ColorRect.new()
 	fondo.color = Color.BLACK
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.visible = not en_menu
 	add_child(fondo)
 	if vitrina:
 		_armar_vitrina()
@@ -53,6 +57,7 @@ func _ready() -> void:
 	add_child(_descripcion)
 	var ayuda := _label("Flechas: elegir    Esc / V: regresar" if vitrina else "Flechas: elegir    Esc / B: regresar", 11, GRIS)
 	ayuda.position = Vector2(FAMILIA_X, 452.0)
+	ayuda.visible = not en_menu
 	add_child(ayuda)
 	Tiliches.cambio.connect(_actualizar)
 	visible = false
@@ -61,9 +66,10 @@ func _ready() -> void:
 func _armar_materiales() -> void:
 	var titulo := _label("TILICHES", 22, AMARILLO)
 	titulo.position = Vector2(FAMILIA_X, 12.0)
+	titulo.visible = not en_menu
 	add_child(titulo)
-	var sub := _label("Materiales para el taller de La Chava. Van en tu cangurera: no ocupan lugar.", 11, GRIS)
-	sub.position = Vector2(FAMILIA_X, 40.0)
+	var sub := _label("Para el taller de La Chava; en su cambalache, 3 de un nivel = 1 del siguiente.", 11, GRIS)
+	sub.position = Vector2(FAMILIA_X, 46.0 if en_menu else 40.0)
 	add_child(sub)
 	for n in Materiales.NIVELES.size():
 		var cabeza := _label(Materiales.NIVELES[n].to_upper(), 10, GRIS)
@@ -73,6 +79,7 @@ func _armar_materiales() -> void:
 		var y := FILA_Y + f * FILA_ALTO
 		var familia := _label(Materiales.FAMILIAS[f], 12, GRIS)
 		familia.position = Vector2(FAMILIA_X, y)
+		familia.tooltip_text = Materiales.ESPACIOS[f]
 		add_child(familia)
 		for n in Materiales.NIVELES.size():
 			_casilla(Materiales.comun(f, n), Vector2(COLUMNA_X + n * COLUMNA_ANCHO, y), true)
@@ -90,9 +97,10 @@ func _armar_materiales() -> void:
 func _armar_vitrina() -> void:
 	var titulo := _label("VITRINA DE LA CHAVA", 22, AMARILLO)
 	titulo.position = Vector2(FAMILIA_X, 12.0)
+	titulo.visible = not en_menu
 	add_child(titulo)
 	var sub := _label("Los trofeos se quedan aquí aunque empieces otra partida.", 11, GRIS)
-	sub.position = Vector2(FAMILIA_X, 40.0)
+	sub.position = Vector2(FAMILIA_X, 46.0 if en_menu else 40.0)
 	add_child(sub)
 	var por_renglon := 7
 	var trofeos := Materiales.de_clase(Materiales.Clase.TROFEO)
@@ -156,7 +164,7 @@ func manejar(event: InputEvent) -> bool:
 	var siguiente := _mas_cercana(hacia)
 	if siguiente >= 0:
 		elegido = siguiente
-		Sonidos.tocar(self, "ui_mover", -6.0)
+		Sonidos.tocar(self, "menu_mover", -6.0)
 		_actualizar()
 	return true
 

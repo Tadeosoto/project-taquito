@@ -1,11 +1,12 @@
 class_name TallerUI
 extends CanvasLayer
 
-# La pantalla del taller de La Chava (Yonke.gd): a la derecha la lista del juego elegido
-# (Recetas.gd), con "???" en los juegos que no se abren todavia; abajo, lo elegido con lo que
-# pide (tienes / necesitas, en rojo lo que falta), los pesos y el plano. Lo que dice La Chava
-# sale a la izquierda, sobre la escena. Flechas: arriba/abajo eligen, izquierda/derecha cambian
-# de juego; Enter o Espacio lo hacen (Taller.hacer). S / Esc salen (Interiores.gd).
+# La pantalla del taller de La Chava (Yonke.gd): a la derecha la lista de la linea elegida
+# (Recetas.LINEAS: Filo, Pesadas, Armadura, Botas, Amuletos) de tier I a IV, y al final el
+# Cambalache (3 de un nivel = 1 del siguiente, Taller.cambalache); abajo, lo elegido con lo que
+# pide (tienes / necesitas, en rojo lo que falta), la pieza anterior y los pesos. Lo que dice La
+# Chava sale a la izquierda, sobre la escena. Flechas: arriba/abajo eligen, izquierda/derecha
+# cambian de linea; Enter o Espacio lo hacen (Taller.hacer). S / Esc salen (Interiores.gd).
 # V abre la vitrina de La Chava (TilichesUI con vitrina = true): los trofeos, que se quedan
 # entre partidas; V o Esc la cierran.
 
@@ -23,8 +24,11 @@ const FILA_ALTO := 18.0
 const DETALLE_Y := LISTA_Y + 8 * FILA_ALTO + 12.0
 const DICE_DURA := 4.0
 
+const PESTANAS := ["Filo", "Pesadas", "Armadura", "Botas", "Amuletos", "Cambalache"]
+const CAMBALACHE := 5         # la ultima pestaña
+
 var yonke: Yonke
-var juego := 1
+var pestana := 0
 var elegida := 0
 
 var _rango: Label
@@ -83,7 +87,7 @@ func _ready() -> void:
 	_pesos = _label("", 12, BLANCO)
 	_pesos.position = Vector2(PANEL_X, 430.0)
 	add_child(_pesos)
-	var ayuda := _label("↑↓ elegir · ←→ juego · Enter hacer · V vitrina · S/Esc salir", 11, GRIS)
+	var ayuda := _label("↑↓ elegir · ←→ línea · Enter hacer · V vitrina · S/Esc salir", 11, GRIS)
 	ayuda.position = Vector2(PANEL_X, 452.0)
 	add_child(ayuda)
 	_dice = _label("", 13, BLANCO)
@@ -94,7 +98,6 @@ func _ready() -> void:
 	_dice.add_theme_color_override("font_outline_color", Color.BLACK)
 	_dice.add_theme_constant_override("outline_size", 5)
 	add_child(_dice)
-	juego = maxi(Taller.juegos_abiertos(), 1)
 	Taller.cambio.connect(_actualizar)
 	Tiliches.cambio.connect(_actualizar)
 	_actualizar()
@@ -136,31 +139,40 @@ func _input(event: InputEvent) -> void:
 		_sonar("ui_aceptar")
 		get_viewport().set_input_as_handled()
 		return
-	var lista := Recetas.de_juego(juego)
+	var total := _filas_de(pestana).size()
 	if event.is_action_pressed("inspect_up"):
-		elegida = wrapi(elegida - 1, 0, lista.size())
-		_sonar("ui_mover")
+		elegida = wrapi(elegida - 1, 0, total)
+		_sonar("menu_mover")
 	elif event.is_action_pressed("inspect_down"):
-		elegida = wrapi(elegida + 1, 0, lista.size())
-		_sonar("ui_mover")
-	elif event.is_action_pressed("inspect_left"):
-		juego = wrapi(juego - 2, 0, Recetas.JUEGOS) + 1
+		elegida = wrapi(elegida + 1, 0, total)
+		_sonar("menu_mover")
+	elif event.is_action_pressed("inspect_left") or event.is_action_pressed("inspect_right"):
+		pestana = wrapi(pestana + (-1 if event.is_action_pressed("inspect_left") else 1), 0, PESTANAS.size())
 		elegida = 0
-		_sonar("ui_mover")
-	elif event.is_action_pressed("inspect_right"):
-		juego = wrapi(juego, 0, Recetas.JUEGOS) + 1
-		elegida = 0
-		_sonar("ui_mover")
+		_sonar("menu_pestana")
 	elif event.is_action_pressed("inventory_confirm") or event.is_action_pressed("jump"):
-		_hacer(lista[elegida])
+		if pestana == CAMBALACHE:
+			_cambalache(elegida)
+		else:
+			_hacer(_filas_de(pestana)[elegida])
 	else:
 		return
 	get_viewport().set_input_as_handled()
 	_actualizar()
 
 
+# Lo que sale en la lista: ids de receta, o en el Cambalache [familia, nivel] de cada cambio
+func _filas_de(cual: int) -> Array:
+	if cual != CAMBALACHE:
+		return Recetas.de_linea(cual)
+	var cambios := []
+	for f in Materiales.FAMILIAS.size():
+		for n in Materiales.NIVELES.size() - 1:
+			cambios.append([f, n])
+	return cambios
+
+
 func _hacer(id: String) -> void:
-	var antes := Taller.juegos_abiertos()
 	var razon := Taller.hacer(id)
 	if razon != "":
 		_sonar("ui_error")
@@ -170,82 +182,108 @@ func _hacer(id: String) -> void:
 	_sonar("brillo")
 	if yonke:
 		yonke.chispas()
-	if Taller.juegos_abiertos() > antes:
-		decir("%s\n%s" % [Yonke.linea_hecho(), Yonke.LINEA_JUEGO])
-	else:
-		decir("%s  (%s)" % [Yonke.linea_hecho(), Recetas.nombre(id)])
+	decir("%s  (%s)" % [Yonke.linea_hecho(), Recetas.nombre(id)])
+
+
+func _cambalache(k: int) -> void:
+	var cambio: Array = _filas_de(CAMBALACHE)[k]
+	var salen := Taller.cambalache(cambio[0], cambio[1])
+	if salen <= 0:
+		_sonar("ui_error")
+		decir(Yonke.LINEAS_NO["cambalache"], 2.5)
+		return
+	_sonar("menu_elegir")
+	decir("%s  (+%d %s)" % [Yonke.LINEAS_CAMBALACHE.pick_random(), salen, Materiales.nombre(Materiales.comun(cambio[0], cambio[1] + 1))])
 
 
 func _actualizar() -> void:
-	var abiertos := Taller.juegos_abiertos()
-	var faltan := Taller.faltan_para_siguiente()
-	_rango.text = "Rango %d · %s" % [Taller.rango(), ("%d más para el juego %d" % [faltan, abiertos + 1]) if faltan >= 0 else "ya te enseñó todo"]
-	var pestanas := "Juego "
-	for j in range(1, Recetas.JUEGOS + 1):
-		var marca := str(j) if Taller.abierto(j) else "·"
-		pestanas += ("[%s] " % marca) if j == juego else (" %s  " % marca)
-	_pestanas.text = pestanas
-	var lista := Recetas.de_juego(juego)
-	elegida = clampi(elegida, 0, lista.size() - 1)
-	var abierto := Taller.abierto(juego)
+	_rango.text = "Hechas %d de %d · el tier anterior es la llave del siguiente" % [Taller.hechos.size(), Recetas.LISTA.size()]
+	var texto := ""
+	for p in PESTANAS.size():
+		texto += ("[%s] " % PESTANAS[p]) if p == pestana else ("%s " % PESTANAS[p].left(3))
+	_pestanas.text = texto
+	var filas := _filas_de(pestana)
+	elegida = clampi(elegida, 0, filas.size() - 1)
 	for i in _filas.size():
 		var fila := _filas[i]
 		var marca := _marcas[i]
-		if i >= lista.size():
+		marca.text = ""
+		if i >= filas.size():
 			fila.text = ""
-			marca.text = ""
 			continue
-		var id := lista[i]
-		var se_puede := Taller.por_que_no(id) == ""
-		fila.text = ("> " if i == elegida else "  ") + (Recetas.nombre(id) if abierto else "???")
-		var color := OSCURO
-		if abierto:
-			color = BLANCO if se_puede else GRIS
-			if i == elegida:
-				color = AMARILLO if se_puede else BLANCO
+		var se_puede: bool
+		if pestana == CAMBALACHE:
+			var de := Materiales.comun(filas[i][0], filas[i][1])
+			var a := Materiales.comun(filas[i][0], filas[i][1] + 1)
+			se_puede = Tiliches.cuantos(de) >= Materiales.CAMBALACHE
+			fila.text = ("> " if i == elegida else "  ") + "%d %s → 1 %s" % [Materiales.CAMBALACHE, Materiales.nombre(de), Materiales.nombre(a)]
+			marca.text = str(Tiliches.cuantos(de))
+		else:
+			var id: String = filas[i]
+			se_puede = Taller.por_que_no(id) == ""
+			fila.text = ("> " if i == elegida else "  ") + "%s  %s" % [Recetas.tier_romano(id), Recetas.nombre(id)]
+			marca.text = "hecho" if Taller.hechos.has(id) else ""
+		var color := BLANCO if se_puede else GRIS
+		if i == elegida:
+			color = AMARILLO if se_puede else BLANCO
 		fila.add_theme_color_override("font_color", color)
-		marca.text = "hecho" if Taller.hechos.has(id) else ""
-	_detalle(lista[elegida] if not lista.is_empty() else "", abierto)
+	if pestana == CAMBALACHE:
+		_detalle_cambalache(filas[elegida])
+	else:
+		_detalle(filas[elegida] if not filas.is_empty() else "")
 
 
-func _detalle(id: String, abierto: bool) -> void:
+func _detalle(id: String) -> void:
 	for hijo in _pide.get_children():
 		hijo.queue_free()
-	if id == "" or not abierto:
-		_nombre.text = "???"
-		var faltan := Taller.faltan_para_siguiente()
-		_efecto.text = "La Chava todavía no te enseña este juego. Haz %d cosas distintas más." % maxi(faltan, 0) if juego <= Recetas.UMBRALES.size() else "Haz todo lo de los juegos 1 a 5 y trae los planos."
-		_pesos.text = ""
-		if yonke:
-			yonke.mostrar("")
+	if id == "":
 		return
-	var receta := Recetas.dato(id)
-	_nombre.text = Recetas.nombre(id)
+	_nombre.text = "%s · tier %s" % [Recetas.nombre(id), Recetas.tier_romano(id)]
 	var item := Recetas.objeto(id)
-	_efecto.text = item.efecto if item else Materiales.dato(Recetas.material_resultado(id)).get("descripcion", "")
-	var materiales: Dictionary = receta["materiales"]
+	_efecto.text = item.efecto if item else ""
+	var materiales := Recetas.materiales(id)
 	for m: String in materiales:
-		var tiene: int = Tiliches.cuantos(m)
-		var pide: int = materiales[m]
-		var fila := HBoxContainer.new()
-		var icono := TextureRect.new()
-		icono.texture = Materiales.icono(m)
-		icono.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icono.custom_minimum_size = Vector2(16.0, 16.0)
-		icono.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		fila.add_child(icono)
-		var texto := _label("%s  %d / %d" % [Materiales.nombre(m), tiene, pide], 12, BLANCO if tiene >= pide else ROJO)
-		fila.add_child(texto)
-		_pide.add_child(fila)
-	if receta.has("plano"):
-		var tiene_plano: bool = Taller.planos.has(receta["plano"])
-		_pide.add_child(_label("%s: %s" % [Recetas.PLANOS[receta["plano"]], "lo tienes" if tiene_plano else "te falta"], 12, BLANCO if tiene_plano else ROJO))
+		_renglon(Materiales.icono(m), Materiales.nombre(m), Tiliches.cuantos(m), materiales[m])
+	var antes := Recetas.anterior(id)
+	if antes:
+		var la_traes := Taller.tiene_pieza(antes)
+		_pide.add_child(_label("%s: %s" % [antes.item_name, "la traes (se la queda)" if la_traes else "te falta"], 12, BLANCO if la_traes else ROJO))
 	var costo := Taller.costo(id)
 	var pesos: int = Cartera.pesos
 	_pesos.text = "La Chava cobra $%d · traes $%d" % [costo, pesos]
 	_pesos.add_theme_color_override("font_color", BLANCO if pesos >= costo else ROJO)
 	if yonke:
 		yonke.mostrar(id)
+
+
+func _detalle_cambalache(cambio: Array) -> void:
+	for hijo in _pide.get_children():
+		hijo.queue_free()
+	var de := Materiales.comun(cambio[0], cambio[1])
+	var a := Materiales.comun(cambio[0], cambio[1] + 1)
+	var tienes: int = Tiliches.cuantos(de)
+	_nombre.text = "Cambalache: %s" % Materiales.FAMILIAS[cambio[0]]
+	_efecto.text = "%d %s = 1 %s, todos los que alcancen." % [Materiales.CAMBALACHE, Materiales.nombre(de), Materiales.nombre(a)]
+	_renglon(Materiales.icono(de), Materiales.nombre(de), tienes, Materiales.CAMBALACHE)
+	_renglon(Materiales.icono(a), "Salen: %s" % Materiales.nombre(a), tienes / Materiales.CAMBALACHE, -1)
+	_pesos.text = "Gratis · es de cuates"
+	_pesos.add_theme_color_override("font_color", BLANCO)
+	if yonke:
+		yonke.mostrar("")
+
+
+# Un renglon de lo que pide: icono, nombre y tienes / necesitas (pide < 0: solo cuantos)
+func _renglon(icono_tex: Texture2D, texto_nombre: String, tiene: int, pide: int) -> void:
+	var fila := HBoxContainer.new()
+	var icono := TextureRect.new()
+	icono.texture = icono_tex
+	icono.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icono.custom_minimum_size = Vector2(16.0, 16.0)
+	icono.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	fila.add_child(icono)
+	var texto := "%s  %d" % [texto_nombre, tiene] if pide < 0 else "%s  %d / %d" % [texto_nombre, tiene, pide]
+	fila.add_child(_label(texto, 12, BLANCO if pide < 0 or tiene >= pide else ROJO))
+	_pide.add_child(fila)
 
 
 func _label(texto: String, tamano: int, color: Color) -> Label:

@@ -24,6 +24,7 @@ const TEXTO_TURBA := "¡Ahí vienen!"
 const TEXTO_DIA := "Amaneció."
 const TEXTO_DESMAYO := "Te desmayaste..."
 const TEXTO_SEGUNDO_AIRE := "¡Segundo aire!"
+const TEXTO_SANTA_MUERTE := "La Santa Muerte no te quiso"
 const BARRA_LUGAR := Vector2(10.0, 10.0)
 const BARRA_TAMANO := Vector2(110.0, 6.0)
 const BARRA_COLOR := Color(0.85, 0.12, 0.08)
@@ -105,6 +106,9 @@ func _ready() -> void:
 		_avisar(TEXTO_TURBA)
 		_sonar("rugido"))
 	ciclo.anochecio.connect(func() -> void:
+		var bonos := get_node_or_null("/root/Bonos")
+		if bonos:
+			bonos.levantado = false
 		if not MapaColonia.abierto_24h:
 			_avisar(TEXTO_NOCHE))
 	ciclo.amanecio.connect(func() -> void:
@@ -235,7 +239,7 @@ func _cambio_vida() -> void:
 	elif fraccion > AVISO_CURATE_VUELVE:
 		_curate_avisado = false
 	if vida <= 0 and not _desmayado:
-		if _segundo_aire():
+		if _segundo_aire() or _santa_muerte():
 			return
 		_desmayarse()
 
@@ -254,6 +258,24 @@ func _segundo_aire() -> bool:
 	tween.tween_property(_flash, "color:a", 0.0, 0.8)
 	tween.tween_callback(func() -> void: _flash.color = Color(0.7, 0.0, 0.0, 0.0))
 	_avisar(TEXTO_SEGUNDO_AIRE)
+	_sonar("destello")
+	return true
+
+
+# El Collar de la Santa Muerte (Bonos.puede_levantarte): lo mismo, una vez por noche, con 30 %
+func _santa_muerte() -> bool:
+	var bonos := get_node_or_null("/root/Bonos")
+	if bonos == null or not bonos.puede_levantarte():
+		return false
+	bonos.levantado = true
+	var vida := maxi(roundi(_salud.vida_max * bonos.LEVANTARSE_VIDA), 1)
+	_vida_antes = vida
+	_salud.vida = vida
+	_flash.color = Color(0.85, 0.85, 1.0, 0.6)
+	var tween := create_tween()
+	tween.tween_property(_flash, "color:a", 0.0, 0.8)
+	tween.tween_callback(func() -> void: _flash.color = Color(0.7, 0.0, 0.0, 0.0))
+	_avisar(TEXTO_SANTA_MUERTE)
 	_sonar("destello")
 	return true
 

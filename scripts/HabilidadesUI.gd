@@ -30,6 +30,9 @@ const PUNTOS_Y := 44.0
 const PUNTOS_ANCHO := 588.0
 const VOLUMEN := -6.0
 
+# Dentro del menu de pausa (InventoryUI la pone antes de add_child): sin fondo, titulo ni ayuda
+# propios, que ya los pone el marco cafe con su barra de pestañas
+var en_menu := false
 var elegida := 0
 var _ids: Array[String] = []
 var _filas: Array[Dictionary] = []   # por habilidad: raiz, fondo, icono, nombre, cuadros (ColorRect)
@@ -46,13 +49,18 @@ func _ready() -> void:
 	var fondo := ColorRect.new()
 	fondo.color = Color.BLACK
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.visible = not en_menu
 	add_child(fondo)
 	var titulo := _label("HABILIDADES", 22, AMARILLO)
 	titulo.position = Vector2(LISTA_X + 4.0, 12.0)
+	titulo.visible = not en_menu
 	add_child(titulo)
 	_puntos = _label("", 14, BLANCO)
 	_puntos.position = Vector2(380.0, 18.0)
 	_puntos.size = Vector2(236.0, 20.0)
+	if en_menu:
+		# Arriba a la derecha va el selector Habilidades | Album del menu
+		_puntos.position = Vector2(370.0, 430.0)
 	_puntos.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_puntos)
 	_barra = Control.new()
@@ -65,6 +73,7 @@ func _ready() -> void:
 	add_child(_coleccion)
 	var ayuda := _label("↑↓ elegir    → / Enter subir    ← bajar    T álbum    Esc regresar", 11, GRIS)
 	ayuda.position = Vector2(LISTA_X + 4.0, 452.0)
+	ayuda.visible = not en_menu
 	add_child(ayuda)
 	Tazos.cambio.connect(_actualizar)
 
@@ -173,10 +182,10 @@ func mostrar(id := "") -> void:
 func manejar(event: InputEvent) -> bool:
 	if event.is_action_pressed("inspect_up"):
 		elegida = wrapi(elegida - 1, 0, _ids.size())
-		_sonar("ui_mover")
+		_sonar("menu_mover")
 	elif event.is_action_pressed("inspect_down"):
 		elegida = wrapi(elegida + 1, 0, _ids.size())
-		_sonar("ui_mover")
+		_sonar("menu_mover")
 	elif event.is_action_pressed("inventory_confirm") or _es_derecha(event):
 		_subir()
 	elif _es_izquierda(event):

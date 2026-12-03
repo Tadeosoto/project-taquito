@@ -17,13 +17,21 @@ const ESTAMPITA_FUERZA := 0.05
 const RECIBIDO_MIN := 0.2      # por mucho que te protejas, el golpe te hace al menos esto
 
 var puestos: Array = [null, null]          # InventoryItemData o null
+# La armadura y las botas puestas (InventoryItemData.ropa); dan sus bonos como un amuleto
+var ropa := { "armadura": null, "botas": null }
+# Toda la armadura y las botas que has juntado: no van en la mochila, se quedan en Equipo
+var ropa_tenida: Array = []
 var estampitas := { "defensa": 0, "fuerza": 0, "punto": 0 }
+var levantado := false     # el Collar de la Santa Muerte ya te levanto esta noche (Supervivencia)
 
 
 func reiniciar() -> void:
 	puestos = [null, null]
+	ropa = { "armadura": null, "botas": null }
+	ropa_tenida = []
 	for k in estampitas:
 		estampitas[k] = 0
+	levantado = false
 	cambio.emit()
 
 
@@ -40,6 +48,60 @@ func poner(amuleto: InventoryItemData) -> InventoryItemData:
 	puestos.append(amuleto)
 	cambio.emit()
 	return quitado
+
+
+# Recoger armadura o botas (Inventory.add_item): a la coleccion de Equipo, sin ocupar mochila.
+# Si ese lugar va vacio, te la pones de una
+func juntar_ropa(item: InventoryItemData) -> void:
+	if item == null or not ropa.has(item.ropa):
+		return
+	if not tiene_ropa(item):
+		ropa_tenida.append(item)
+	if ropa[item.ropa] == null:
+		ropa[item.ropa] = item
+	cambio.emit()
+
+
+func tiene_ropa(item: InventoryItemData) -> bool:
+	for otra: InventoryItemData in ropa_tenida:
+		if otra == item or (item.resource_path != "" and otra.resource_path == item.resource_path):
+			return true
+	return false
+
+
+# Pone una armadura o botas de la coleccion en su lugar (la de antes se queda en la coleccion).
+# Regresa la que traias, o null
+func poner_ropa(item: InventoryItemData) -> InventoryItemData:
+	if item == null or not ropa.has(item.ropa):
+		return null
+	if not tiene_ropa(item):
+		ropa_tenida.append(item)
+	var quitada: InventoryItemData = ropa[item.ropa]
+	ropa[item.ropa] = item
+	cambio.emit()
+	return quitada
+
+
+func quitar_ropa(lugar: String) -> InventoryItemData:
+	var quitada: InventoryItemData = ropa.get(lugar)
+	ropa[lugar] = null
+	cambio.emit()
+	return quitada
+
+
+# La Chava se queda la pieza al mejorarla (Taller.hacer): sale de la coleccion y, si la traias
+# puesta, de su lugar. Regresa si la tenias
+func soltar_ropa(item: InventoryItemData) -> bool:
+	for i in ropa_tenida.size():
+		var otra: InventoryItemData = ropa_tenida[i]
+		if otra == item or (item.resource_path != "" and otra.resource_path == item.resource_path):
+			ropa_tenida.remove_at(i)
+			for lugar: String in ropa:
+				if ropa[lugar] == otra:
+					ropa[lugar] = null
+			cambio.emit()
+			return true
+	return false
 
 
 func quitar(lugar: int) -> InventoryItemData:
@@ -66,7 +128,7 @@ func usar_estampita(cual: String) -> void:
 # Suma de una llave de los amuletos puestos
 func suma(llave: String) -> float:
 	var total := 0.0
-	for amuleto: InventoryItemData in puestos:
+	for amuleto: InventoryItemData in puestos + ropa.values():
 		if amuleto and amuleto.amuleto.has(llave):
 			var v: Variant = amuleto.amuleto[llave]
 			total += float(v) if not v is bool else (1.0 if v else 0.0)
@@ -79,6 +141,12 @@ func vida_extra() -> int:
 
 func factor_fuerza() -> float:
 	return 1.0 + suma("fuerza") + estampitas["fuerza"] * ESTAMPITA_FUERZA
+
+
+# Las botas: "aguante" en fracciones (0.3 = el aguante de los especiales se llena 30 % mas
+# rapido; EstaminaEspecial)
+func factor_aguante() -> float:
+	return 1.0 + suma("aguante")
 
 
 func factor_alcance() -> float:
@@ -100,16 +168,36 @@ func luz() -> bool:
 # La Corona de cempasuchil (de La Mojiganga): la probabilidad de que un zombi muerto suelte
 # petalos que curan PETALOS_CURA (Zombie._morir)
 const PETALOS_CURA := 4
+const DEFENSA_MAX := 0.6
 
 
 func petalos() -> float:
 	return suma("petalos")
 
 
+# El Ojo de venado: fraccion del botin que pasa de suelto a bueno (Materiales.botin)
+func drops() -> float:
+	return suma("drops")
+
+
+# El Collar de obsidiana: cuanto te cura cada zombi que matas (Zombie._morir)
+func cura_zombi() -> int:
+	return roundi(suma("cura_zombi"))
+
+
+# El Collar de la Santa Muerte: si caes, te levantas con LEVANTARSE_VIDA una vez por noche
+const LEVANTARSE_VIDA := 0.3
+
+
+func puede_levantarte() -> bool:
+	return suma("levantarse") > 0.0 and not levantado
+
+
 # Cuanto del golpe te llega: la defensa siempre, lo de noche, lo de turbas (cazadores) y lo de
 # los fuertes (cazadores y el jefe) segun quien pega
 func factor_recibido(de_noche: bool, de_turba: bool, de_fuerte: bool) -> float:
-	var f: float = (1.0 - suma("defensa")) * (1.0 - estampitas["defensa"] * ESTAMPITA_DEFENSA)
+	# La defensa de amuletos y armadura junta topa en DEFENSA_MAX (nunca inmune)
+	var f: float = (1.0 - minf(suma("defensa"), DEFENSA_MAX)) * (1.0 - estampitas["defensa"] * ESTAMPITA_DEFENSA)
 	if de_noche:
 		f *= 1.0 - suma("noche")
 	if de_turba:

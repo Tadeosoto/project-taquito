@@ -16,11 +16,16 @@ const TINTA := Color(0.13, 0.12, 0.16)
 const TINTA_CLARA := Color(0.38, 0.36, 0.38)
 const PLUMA := Color(0.72, 0.12, 0.1)
 const CINTA := Color(0.95, 0.92, 0.7, 0.75)
-const HOJA := Rect2(150.0, 18.0, 476.0, 446.0)
+const HOJA_SOLA := Rect2(150.0, 18.0, 476.0, 446.0)
+const HOJA_MENU := Rect2(162.0, 64.0, 450.0, 372.0)   # abajo del selector Bestiario | Diario
 const ALTO_RENGLON := 15.0
 const DIBUJO := 128.0
 
+# Dentro del menu de pausa (InventoryUI la pone antes de add_child): sin fondo, titulo ni ayuda
+# propios, que ya los pone el marco cafe con su barra de pestañas
+var en_menu := false
 var elegido := 0
+var HOJA := HOJA_SOLA
 var hoja := 0
 var _pestanas: Array[Label] = []
 var _papel: Control
@@ -46,7 +51,7 @@ class Papel extends Control:
 			y += 15.0
 		draw_line(Vector2(34, 0), Vector2(34, size.y), Color(0.82, 0.3, 0.3, 0.6), 1.0)
 		# Hoyos del arillo
-		for k in 9:
+		for k in int((size.y - 30.0) / 48.0) + 1:
 			draw_circle(Vector2(14, 30 + k * 48), 4.0, Color(0.16, 0.12, 0.09))
 		# Manchas de cafe y de lodo, siempre las mismas por pagina
 		for m in manchas:
@@ -58,19 +63,23 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = TEMA
+	if en_menu:
+		HOJA = HOJA_MENU
 	var fondo := ColorRect.new()
 	fondo.color = ESCRITORIO
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.visible = not en_menu
 	add_child(fondo)
 	var encabezado := _label("LIBRETA", 16, Color(0.93, 0.89, 0.77))
 	encabezado.position = Vector2(16.0, 14.0)
+	encabezado.visible = not en_menu
 	add_child(encabezado)
 	_cuenta = _label("", 10, Color(0.7, 0.66, 0.58))
-	_cuenta.position = Vector2(16.0, 34.0)
+	_cuenta.position = Vector2(26.0, 46.0) if en_menu else Vector2(16.0, 34.0)
 	add_child(_cuenta)
 	for i in LibretaEntradas.ENTRADAS.size():
 		var pestana := _label("", 11, TINTA)
-		pestana.position = Vector2(12.0, 60.0 + i * 30.0)
+		pestana.position = Vector2(24.0 if en_menu else 12.0, 66.0 + i * 30.0 if en_menu else 60.0 + i * 30.0)
 		pestana.size = Vector2(134.0, 24.0)
 		pestana.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var estilo := StyleBoxFlat.new()
@@ -129,6 +138,7 @@ func _ready() -> void:
 	_papel.add_child(_pie)
 	var ayuda := _label("Flechas: elegir · ← →: hoja · Esc: regresar", 10, Color(0.7, 0.66, 0.58))
 	ayuda.position = Vector2(12.0, 456.0)
+	ayuda.visible = not en_menu
 	add_child(ayuda)
 	visible = false
 
@@ -177,7 +187,7 @@ func manejar(event: InputEvent) -> bool:
 		hoja = 1
 	else:
 		return false
-	Sonidos.tocar(self, "lapiz", -8.0, 1.4)
+	Sonidos.tocar(self, "menu_hoja", -4.0)
 	_actualizar()
 	return true
 

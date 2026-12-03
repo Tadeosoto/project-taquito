@@ -27,6 +27,9 @@ var _titulo: Label
 var _cuenta: Label
 var _pestanas: Label
 var _nombre: Label
+# Dentro del menu de pausa (InventoryUI la pone antes de add_child): sin fondo, titulo ni ayuda
+# propios, que ya los pone el marco cafe con su barra de pestañas
+var en_menu := false
 var _ficha: Label
 var _desbloquea: Label
 var _total: Label
@@ -43,13 +46,18 @@ func _ready() -> void:
 	var fondo := ColorRect.new()
 	fondo.color = Color.BLACK
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.visible = not en_menu
 	add_child(fondo)
 	var encabezado := _label("ÁLBUM DE TAZOS", 22, AMARILLO)
 	encabezado.position = Vector2(28.0, 12.0)
+	encabezado.visible = not en_menu
 	add_child(encabezado)
 	_pestanas = _label("", 13, GRIS)
 	_pestanas.position = Vector2(380.0, 18.0)
 	_pestanas.size = Vector2(236.0, 20.0)
+	if en_menu:
+		# Arriba a la derecha va el selector Habilidades | Album del menu
+		_pestanas.position = Vector2(370.0, 430.0)
 	_pestanas.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_pestanas)
 	_titulo = _label("", 15, BLANCO)
@@ -59,6 +67,10 @@ func _ready() -> void:
 	_cuenta.position = Vector2(REJILLA.x + COLUMNAS * CELDA - 160.0, 46.0)
 	_cuenta.size = Vector2(152.0, 20.0)
 	_cuenta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if en_menu:
+		_cuenta.position = Vector2(REJILLA.x + 230.0, 46.0)
+		_cuenta.size = Vector2(80.0, 20.0)
+		_cuenta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(_cuenta)
 	for i in 12:
 		var en := REJILLA + Vector2((i % COLUMNAS) * CELDA, (i / COLUMNAS) * CELDA)
@@ -109,6 +121,7 @@ func _ready() -> void:
 	add_child(_total)
 	var ayuda := _label("Flechas: elegir    Q/E: serie    H: habilidades    Esc: regresar", 11, GRIS)
 	ayuda.position = Vector2(28.0, 452.0)
+	ayuda.visible = not en_menu
 	add_child(ayuda)
 	visible = false
 
@@ -159,7 +172,7 @@ func cerrar() -> void:
 
 func manejar(event: InputEvent) -> bool:
 	var series := maxi(Tazos.numero_de_series(), 1)
-	# Flechas mueven el cursor; Q/E (solo inventory_*) cambian de serie. Las flechas de lado
+	# Flechas mueven el cursor (pasando la orilla, a la otra serie); RePág/AvPág cambian de serie. Las flechas de lado
 	# tambien son inventory_*, por eso se pregunta primero por inspect_*
 	if event.is_action_pressed("inspect_right"):
 		if elegido % COLUMNAS == COLUMNAS - 1:
@@ -175,13 +188,13 @@ func manejar(event: InputEvent) -> bool:
 			elegido -= 1
 	elif event.is_action_pressed("inspect_up") or event.is_action_pressed("inspect_down"):
 		elegido = wrapi(elegido + COLUMNAS, 0, 12)
-	elif event.is_action_pressed("inventory_next"):
+	elif event.is_action_pressed("inventory_next") or event.is_action_pressed("inspect_zoom_out"):
 		serie = wrapi(serie + 1, 0, series)
-	elif event.is_action_pressed("inventory_previous"):
+	elif event.is_action_pressed("inventory_previous") or event.is_action_pressed("inspect_zoom_in"):
 		serie = wrapi(serie - 1, 0, series)
 	else:
 		return false
-	Sonidos.tocar(self, "ui_mover", -6.0)
+	Sonidos.tocar(self, "menu_mover", -6.0)
 	_actualizar()
 	return true
 

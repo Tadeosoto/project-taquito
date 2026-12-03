@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="InventoryItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="1_item"]
-[ext_resource type="PackedScene" path="res://models/taller/medalla.scn" id="2_modelo"]
+[ext_resource type="PackedScene" path="res://models/taller/medalla_virgen/medalla_virgen.scn" id="2_modelo"]
 
 [resource]
 script = ExtResource("1_item")
@@ -12,4 +12,3 @@ efecto = "Amuleto: salen más tazos raros y holo"
 amuleto = {
 "suerte": 0.5
 }
-tinte = Color(0.4, 0.7, 0.95, 1)

@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="InventoryItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="1_item"]
-[ext_resource type="PackedScene" path="res://models/taller/rodillera.scn" id="2_modelo"]
+[ext_resource type="PackedScene" path="res://models/taller/rodillera/rodillera.scn" id="2_modelo"]
 
 [resource]
 script = ExtResource("1_item")
@@ -12,4 +12,3 @@ efecto = "Amuleto: -5 % de daño"
 amuleto = {
 "defensa": 0.05
 }
-tinte = Color(0.25, 0.25, 0.28, 1)

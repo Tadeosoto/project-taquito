@@ -23,6 +23,12 @@ const ARCHIVOS := {
 	"campanadas": "res://audio/mundo/campanadas.ogg",   # varias campanadas: aviso del atardecer (Supervivencia). "campana" sola (un toque) sigue armada abajo
 	"ya_salieron": "res://audio/mundo/ya_salieron.ogg",   # bajito, al anochecer cuando salen los zombis (AmbienteMundo)
 	"ui_mover": "res://audio/ui/ui_nav.ogg",   # navegar menus e inventario
+	# El menu de pausa (InventoryUI y sus paginas), Splice, JJ 2026-11-26
+	"menu_abrir": "res://audio/ui/menu_abrir.ogg",   # abrir el menu (FORTHENIGHT_fx_video_game)
+	"menu_pestana": "res://audio/ui/menu_pestana.ogg",   # cambiar de pestaña o de parte (SlideSwitch_BW.61359)
+	"menu_mover": "res://audio/ui/menu_mover.ogg",   # flechas entre cosas del menu (ArcadeGameButton_S011TE.16)
+	"menu_hoja": "res://audio/ui/menu_hoja.ogg",   # cambiar de hoja en el Diario y el Bestiario (ESM_Horror_Game_UI_Organic_Paper_Page_Turn_Single_Flip_6)
+	"menu_elegir": "res://audio/ui/menu_elegir.ogg",   # escoger algo con Enter (KSHMR_sok5_fx_video_game_synth_select_F)
 	"noche_zombis": "res://audio/ambiente/noche_zombis.ogg",   # viento lejano de noche con zombis cerca (AmbienteMundo)
 	"rugido": "res://audio/zombis/rugido.ogg",
 	"rugido_corto": "res://audio/zombis/rugido_corto.ogg",

@@ -35,14 +35,9 @@ const BOLSA := "res://resources/productos/takis_tazo.tres"
 # Montones de chatarra para el taller (Chatarra.gd)
 const CHATARRA_POR_ZONA := 3
 const CHATARRA_LADO := Vector2(0.0, 1.6)   # m del poste
-# Fierros de obra negra (alambron) y dos planos del taller frente a casas en obra negra
-const OBRAS := 10
-const OBRA_FRENTE := 1.5
-const PLANOS_EN_OBRAS := ["lanza_varilla", "bate_cobalto"]
 # Los datos del mapa: los del de OSM (map_test) o los de una colonia de Blender (scenes/mapa.tscn,
 # resources/mapa/<colonia>/); MisionesMundo recibe los mismos
 @export_file("*.json") var casas_json := "res://resources/map/casas_mapa.json"
-const MAP_CASAS := preload("res://scripts/map/MapCasas.gd")   # sin class_name: su es_obra_negra es estatica
 # Para ajustar RitmoNoche jugando. Ya no da punto de habilidad: los puntos solo salen de tazos nuevos (Tazos.gd)
 const TEXTO_NOCHE := "Salieron %d zombis, mataste %d (turbas: %d)"
 @export_file("*.json") var puntos_json := "res://resources/map/puntos_mapa.json"
@@ -122,7 +117,6 @@ func _ready() -> void:
 		_poner_piezas()
 		_poner_bolsas()
 		_poner_chatarra()
-		_poner_obras()
 	_poner_misiones()
 	if habilidades_de_tazos:
 		Tazos.cambio.connect(_aplicar_habilidades)
@@ -219,33 +213,6 @@ func _poner_chatarra() -> void:
 			monton.position = Vector3(donde.x, 0.0, donde.y)
 			monton.rotation.y = float(zona * 7 + k) * 1.3
 			add_child(monton)
-
-
-# Fierros frente a unas casas en obra negra (MapCasas.es_obra_negra): dan alambron. En los
-# primeros esta tirado un plano del taller que todavia no tienes (Recetas.PLANOS; el del
-# machetón lo suelta el jefe). Siempre las mismas casas: dependen solo de los datos
-func _poner_obras() -> void:
-	var casas: Variant = JSON.parse_string(FileAccess.get_file_as_string(casas_json))
-	var obras := []
-	for casa: Dictionary in casas["casas"]:
-		if MAP_CASAS.es_obra_negra(casa["x"], casa["z"]):
-			obras.append(casa)
-	if obras.is_empty():
-		return
-	var planos: Array = PLANOS_EN_OBRAS.filter(func(p: String) -> bool: return not get_node("/root/Taller").planos.has(p))
-	var cuantas := mini(OBRAS, obras.size())
-	for k in cuantas:
-		var casa: Dictionary = obras[k * obras.size() / cuantas]
-		var r := float(casa["rotacion_y"])
-		var frente := Vector2(sin(r), cos(r))
-		var donde := Vector2(casa["x"], casa["z"]) + frente * (float(casa.get("fondo", 7.0)) / 2.0 + OBRA_FRENTE)
-		var monton := Chatarra.new()
-		monton.obra = true
-		if k < planos.size():
-			monton.plano = planos[k]
-		monton.position = Vector3(donde.x, 0.0, donde.y)
-		monton.rotation.y = r
-		add_child(monton)
 
 
 # Los del mapa real, o los que le dieron (el safehouse)

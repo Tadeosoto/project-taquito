@@ -134,9 +134,10 @@ O bolsa especial de Takis · Shift+O forzar rareza
 I +5 puntos · Shift+I todos los tazos
 H/T en el inventario: habilidades y álbum"""},
 	{"titulo": "Taller y botín", "efectos": false, "texto": """Shift+P cangurera y +5 de cada material (B en el inventario: tiliches)
+Shift+U armaduras y botas (Equipo: Q/E en el inventario) · X usa el bolsillo de buff (Shift+X sigue siendo la Mojiganga)
 Shift+Z cajitas de botín y monedas enfrente
-Yonke a la izquierda (V adentro: vitrina) · niño de los tazos junto
-Shift+K rango · Ctrl+L trofeos y planos · Shift+Y olvidar el taller
+Yonke a la izquierda (V adentro: vitrina; la última pestaña es el cambalache) · niño de los tazos junto
+Shift+K las piezas de tier I (para mejorarlas) · Ctrl+L trofeos · Shift+Y olvidar el taller
 Chatarra junto al pedazo de mapa · L en el inventario: libreta"""},
 	{"titulo": "Noches sin fin", "efectos": false, "texto": """Ctrl+H ir a la víspera del siguiente hito (luego N)
 Ctrl+O el tazo holo del siguiente hito, con su show
@@ -663,7 +664,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var frente := -_jugador.frijol.global_transform.basis.z
 			frente.y = 0.0
 			CajaBotin.soltar(self, _jugador.global_position + frente.normalized() * BOTIN_DISTANCIA + Vector3.UP,
-				{"rebaba": 1, "tuerca": 1, "engrane": 1, "varilla_corta": 1}, 6)
+				{"lata": 1, "varilla": 1, "cobalto_84": 1, "plata_taxco": 1}, 6)
 		KEY_Z:
 			_zombi()
 		KEY_X when event.shift_pressed:
@@ -704,16 +705,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_inventario.vaciar()
 			_inventario.add_item(load("res://resources/taller/marro.tres"))
 		KEY_Y when event.shift_pressed:
-			# El taller se olvida de ti: rango, planos y vitrina
+			# El taller se olvida de ti: lo hecho y la vitrina
 			Taller.olvidar()
 			Tiliches.vaciar_vitrina()
 		KEY_K when event.shift_pressed:
-			Taller.subir_rango()
+			# Las piezas de tier I de cada linea (las armas a la mochila, la ropa a Equipo), para
+			# probar las mejoras del taller
+			for id: String in Recetas.LISTA:
+				if Recetas.dato(id)["tier"] == 1 and Recetas.dato(id)["linea"] != Recetas.AMULETOS:
+					_inventario.add_item(Recetas.objeto(id))
 		KEY_L when event.ctrl_pressed:
 			for id: String in Materiales.de_clase(Materiales.Clase.TROFEO):
 				Tiliches.dar(id, 3, false)
-			for plano: String in Recetas.PLANOS:
-				Taller.dar_plano(plano)
 		KEY_Y:
 			_inventario.vaciar()
 			_inventario.cangurera = null
@@ -726,6 +729,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_node("/root/Libreta").olvidar()
 			else:
 				_zombis.aparecer_turba(TURBA_PRUEBA)
+		KEY_U when event.shift_pressed:
+			# Las ocho piezas de armadura y botas (resources/equipo/), para la pestaña Equipo
+			for archivo in DirAccess.get_files_at("res://resources/equipo/"):
+				if archivo.ends_with(".tres") or archivo.ends_with(".tres.remap"):
+					_inventario.add_item(load("res://resources/equipo/" + archivo.trim_suffix(".remap")))
 		KEY_U:
 			for zona in ZonasMapa.cuantas():
 				PiezasMapa.dar(zona)

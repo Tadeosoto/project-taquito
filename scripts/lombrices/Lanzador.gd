@@ -144,6 +144,12 @@ func tomar() -> void:
 				siguiente = cual
 				break
 		tipo = siguiente
+	else:
+		# Lo que pusiste en el bolsillo de lanzar (pagina Mochila) sale primero
+		var inventario := get_node_or_null("/root/Inventory")
+		var del_bolsillo: InventoryItemData = inventario.bolsillo("lanzar") if inventario else null
+		if del_bolsillo and del_bolsillo.arrojar > 0:
+			tipo = del_bolsillo.arrojar
 	activo = true
 
 

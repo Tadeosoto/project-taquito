@@ -1,15 +1,14 @@
 [gd_resource type="Resource" script_class="InventoryItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="1_item"]
-[ext_resource type="PackedScene" path="res://models/taller/liston.scn" id="2_modelo"]
+[ext_resource type="PackedScene" path="res://models/taller/liston_virgen/liston_virgen.scn" id="2_modelo"]
 
 [resource]
 script = ExtResource("1_item")
 item_name = "Listón de la Virgen"
 description = "Listón azul bendito, amarrado a la muñeca."
 inspection_model = ExtResource("2_modelo")
-efecto = "Amuleto: -20 % de todo el daño"
+efecto = "Amuleto: curarte cura 50 % más"
 amuleto = {
-"defensa": 0.2
+"cura": 0.5
 }
-tinte = Color(0.3, 0.6, 1, 1)

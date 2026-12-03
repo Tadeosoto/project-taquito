@@ -6,10 +6,10 @@ extends Node
 # zombis le avisan al morir (grupo "hazanas"). Cada trofeo sale una vez por noche como mucho,
 # menos el diente del jefe. Propuesta de AG.
 #   Marca de cazador: matar a un cazador         Ojo de turba: 5 cazadores en 10 s
-#   Ceniza: matar a uno quemandose               Chancla de oro: matar a uno sin arma
+#   Chancla de oro: matar a uno sin arma          Diente del jefe: matar al jefe
 #   Tapa del tinaco: una noche sin que le peguen al tinaco
-#   Diente del jefe: matar al jefe (y suelta el primer plano que falte)
-#   Casco de GelA y Cobalto: los zombis raros (Zombie.variante)
+#   Casco de GelA: el zombi raro de GelA (Zombie.variante)
+# Los de los jefes de fortaleza (Escama de la Madre, Corona de flores) los dan sus peleas.
 
 const TURBA := 5
 const TURBA_SEGUNDOS := 10.0
@@ -29,11 +29,8 @@ func _ready() -> void:
 		ciclo.amanecio.connect(_amanecio)
 
 
-func zombi_muerto(zombi: Node, quemado: bool) -> void:
+func zombi_muerto(zombi: Node, _quemado: bool) -> void:
 	var tiliches := get_node("/root/Tiliches")
-	if quemado:
-		tiliches.dar("baba_verde")
-		_trofeo("ceniza")
 	if zombi.get("cazador") == true:
 		_trofeo("marca_cazador")
 		var ahora := Time.get_ticks_msec()
@@ -45,20 +42,10 @@ func zombi_muerto(zombi: Node, quemado: bool) -> void:
 	var inventario := get_node_or_null("/root/Inventory")
 	if inventario and inventario.arma() == null:
 		_trofeo("chancla_oro")
-	match zombi.get("variante"):
-		"gela":
-			tiliches.dar("polvo_serenol")
-			_trofeo("casco_gela")
-		"cobalto":
-			_trofeo("cobalto")
+	if zombi.get("variante") == "gela":
+		_trofeo("casco_gela")
 	if zombi.get("es_jefe") == true:
 		tiliches.dar("diente_jefe")
-		var taller := get_node("/root/Taller")
-		for plano: String in Recetas.PLANOS:
-			if not taller.planos.has(plano):
-				taller.dar_plano(plano)
-				tiliches.avisar("¡Plano! " + Recetas.PLANOS[plano])
-				break
 
 
 func _trofeo(id: String) -> void:
