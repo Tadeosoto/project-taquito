@@ -15,7 +15,6 @@ La idea para que no abrume: **primero que todo funcione, luego que se sienta bie
   - las tomas de cámara de los dos textos (pueden atravesar casas);
   - que las pistas del sueño salgan a tiempo;
   - el padre Chuy con `hombre_29` (JJ lo escogió; es el mismo modelo del profe de la cancha);
-  - pendiente de economía: las balas como objeto (hoy la pistola llega sola al acabar el tutorial; el guardia te la "presta" solo de palabra).
 
 **Pausa del playtest (2026-12-03):** después de `encargo`, JJ decidió que el inicio del juego y las misiones sin combate pasan a Santa Mugre como tutorial del Día 1 (§3.6, "El primer día"). Mientras se construye eso, el playtest misión por misión espera: al abrir sesión, Claude dice **"Hoy toca: <primer pendiente de esta lista>"** en vez de "Sigue: <misión>".
 
