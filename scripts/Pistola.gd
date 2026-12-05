@@ -127,7 +127,7 @@ const POR_OMISION := {
 	"casquillo": "laton", "recarga_modo": "pistola", "por_cartucho": 0.0, "cargador_medida": Vector3.ONE, "cargador_modelo": "",
 	"bomba": 0.0, "giro_previo": 0.0, "giro_baja": 0.6, "calor": 0.0, "enfria": 0.0, "listo": 0.0,
 	"cadera": 1.0, "zombi_empuje": {}, "zombi_lento": {}, "peso": {}, "mira": "cruz", "municion": "texto",
-	"sonidos": {},
+	"sonidos": {}, "silenciosa": false,
 }
 const ARMAS := {
 	"pistola": {"nombre": "Pistola", "dano": DANO, "cadencia": CADENCIA, "cargador": CARGADOR, "recarga": RECARGA,
@@ -157,6 +157,13 @@ const ARMAS := {
 		"casquillo": "chico", "recarga_modo": "cargador", "cargador_modelo": "res://models/armas/la_chicharra/cargador_chicharra.scn", "cadera": 1.8,
 		"zombi_lento": {"factor": 0.75, "ms": 250},
 		"sonidos": {"tiro": "disparo_chicharra", "cierra": "cargador_chicharra"}},
+	# La resortera (tier 1 a distancia, el tiro al blanco del tutorial; JJ 2026-12-03): debil, silenciosa (no despierta
+	# zombis), sin casquillo ni fogonazo, piedra por piedra y sin fin. Numeros first guess
+	"resortera": {"nombre": "Resortera", "dano": 4, "cadencia": 0.55, "cargador": 6, "recarga": 1.5,
+		"perdigones": 1, "dispersion": 0.02, "apunta": 0.006, "auto": false, "alcance": 35.0, "tono": 1.0, "patada": 0.3,
+		"sacude": 0.2, "empuje": 0.0, "silenciosa": true, "casquillo": "",
+		"destello": {"tamano": 0.0, "chispas": 0, "abre": 0.0, "luz": 0.0},
+		"recarga_modo": "cartucho", "por_cartucho": 0.25, "sonidos": {"tiro": "lanzar"}},
 }
 # Cuando la Matraca se calienta la boca brilla rojo (desde CALOR_BRILLA)
 const CALOR_BRILLA := 0.4
@@ -251,6 +258,12 @@ func _ready() -> void:
 
 
 func cambiar() -> void:
+	var lista := armas()
+	if lista.is_empty():
+		activa = false
+		return
+	if not lista.has(arma):
+		poner(lista[0])
 	activa = not activa
 	Sonidos.tocar(self, "boton", -9.0)
 
@@ -275,8 +288,9 @@ func disparar() -> void:
 	var registro = get_node_or_null("/root/Registro")
 	if registro:
 		registro.uso_ataque(arma)
-	# Hace ruido: despierta a los zombis de alrededor (la ballesta, cuando la haya, no)
-	Zombie.ruido(jugador.global_position, Zombie.OYE_DISPARO)
+	# Hace ruido: despierta a los zombis de alrededor (la resortera no)
+	if not _d("silenciosa"):
+		Zombie.ruido(jugador.global_position, Zombie.OYE_DISPARO)
 	var centro := get_viewport().get_visible_rect().size / 2.0
 	var origen := camara.project_ray_origin(centro)
 	var mira := camara.project_ray_normal(centro)
@@ -297,6 +311,9 @@ func disparar() -> void:
 		var rayo := PhysicsRayQueryParameters3D.create(origen, origen + hacia * alcance, 1 | CAPA_ZOMBIS, excluir)
 		var pego := espacio.intersect_ray(rayo)
 		var punto: Vector3 = pego.position if pego else origen + hacia * alcance
+		# Un blanco de practica (las latas del tiro al blanco, BlancoTutorial)
+		if pego and pego.collider.has_method("tiro_recibido"):
+			pego.collider.tiro_recibido()
 		# Un zombi o un Saltabardas (no es Zombie, pero contesta igual a recibir_golpe). La Mojiganga
 		# (Catrina) y sus flores y nudo (PuntoDebil) tambien, y los cuicos (Cuico)
 		var blanco: Node3D = pego.collider if pego and (pego.collider is Zombie or pego.collider is Saltabardas or pego.collider is Panzon \
@@ -408,6 +425,8 @@ func _sonido(clave: String, volumen := 0.0, tono := 1.0) -> bool:
 func _fogonazo_tiro(hacia: Vector3, _efectos: EfectosPixel) -> void:
 	var canon := jugador.canon()
 	var f: Dictionary = _d("destello")
+	if float(f.tamano) <= 0.0:
+		return   # la resortera
 	_destello.global_position = canon
 	_destello.light_energy = DESTELLO_ENERGIA * float(f.luz)
 	_destello.omni_range = DESTELLO_RANGO * sqrt(float(f.luz))
@@ -488,7 +507,11 @@ func calor() -> float:
 
 # Las que traes: la pistola siempre, y las que esten en el inventario
 func armas() -> Array[String]:
-	var lista: Array[String] = ["pistola"]
+	# En el tutorial del Dia 1 la pistola no esta: la primera arma a distancia es la resortera (docs/diseno-progresion.md 7)
+	var misiones := get_node_or_null("/root/Misiones")
+	var lista: Array[String] = []
+	if not (misiones and misiones.tutorial_aqui()):
+		lista.append("pistola")
 	var inventario := get_node_or_null("/root/Inventory")
 	if inventario:
 		for cosa in inventario.items:
@@ -511,6 +534,8 @@ func item() -> InventoryItemData:
 # La tecla 2 con el arma de fuego ya en la mano: la que sigue de las que traes
 func siguiente() -> void:
 	var lista := armas()
+	if lista.is_empty():
+		return
 	poner(lista[(lista.find(arma) + 1) % lista.size()])
 
 
@@ -543,8 +568,11 @@ func avisar(texto: String) -> void:
 
 # Soltaste o vendiste la que traias en la mano: de vuelta a la pistola
 func _revisar_arma() -> void:
-	if not armas().has(arma):
-		poner("pistola")
+	var lista := armas()
+	if lista.is_empty():
+		activa = false
+	elif not lista.has(arma):
+		poner(lista[0])
 
 
 func _cargador() -> int:
@@ -558,7 +586,7 @@ func recargando() -> bool:
 # El casquillo salta de la corredera a la derecha y arriba de la camara, suelto en el mundo
 func _expulsar_casquillo(camara: Camera3D) -> void:
 	var escena := get_tree().current_scene
-	if escena == null:
+	if escena == null or _d("casquillo") == "":
 		return
 	if _casquillos.size() < CASQUILLOS:
 		var nuevo := Casquillo.new()

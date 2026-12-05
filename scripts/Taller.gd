@@ -44,6 +44,11 @@ func _guardar() -> void:
 # Lo que cobra La Chava por hacerla. Regateo (Tazos.gd) le baja como a todo lo que se paga
 # en pesos; el tono de piel no entra aqui (eso es de las tiendas, Interior._factor)
 func costo(id: String) -> int:
+	# La pieza que te pide una mision (los tenis del yonke en el tutorial): La Chava te la hace gratis
+	var misiones := get_node_or_null("/root/Misiones")
+	var tres := String(Recetas.dato(id).get("tres", ""))
+	if misiones and tres != "" and misiones.falta_para_misiones(load(tres)) > 0:
+		return 0
 	var tazos := get_node_or_null("/root/Tazos")
 	return roundi(Recetas.pesos(id) * (tazos.factor_precio() if tazos else 1.0))
 

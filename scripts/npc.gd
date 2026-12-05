@@ -27,6 +27,9 @@ var _tono := 1.0
 
 func _ready() -> void:
 	add_to_group("npc")
+	# Sin modelo ni tinte, el ninja salia todo blanco (los "monos blancos" que vio JJ, 2026-12-05): un civil al azar
+	if modelo == "" and tint == Color.WHITE and get_node_or_null("Model") != null:
+		modelo = Civiles.elegir(str(get_path()))
 	if modelo != "":
 		var ninja := get_node_or_null("Model")
 		if ninja:
@@ -76,7 +79,12 @@ func interact() -> void:
 	_talking = true
 	_prompt.visible = false
 	_actualizar_pantallas()
-	caja.decir([texto], nombre, null, _tono)
+	# Un renglon en blanco ("\n\n") parte el texto en varias cajas (la presentacion del padre Chuy, guardia_reja)
+	var lineas: Array[String] = []
+	for parte in texto.split("\n\n", false):
+		if parte.strip_edges() != "":
+			lineas.append(parte.strip_edges())
+	caja.decir(lineas, nombre, null, _tono)
 	await caja.termino
 	if not is_inside_tree():
 		return

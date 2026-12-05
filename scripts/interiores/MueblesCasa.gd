@@ -98,6 +98,10 @@ func _avisar(texto: String, segundos := 4.0) -> void:
 
 
 func _dormir() -> void:
+	var misiones := get_node_or_null("/root/Misiones")
+	if misiones and misiones.tutorial_aqui():
+		_avisar("Todavía no tienes sueño. Te buscan allá afuera.")
+		return
 	var ciclo := get_tree().get_first_node_in_group("ciclo")
 	var tween := create_tween()
 	tween.tween_property(_negro, "modulate:a", 1.0, 0.6)

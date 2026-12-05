@@ -14,10 +14,10 @@ extends Node
 # Cada comprobacion es un archivo de esta carpeta (extends Comprobacion) con `correr(r)`; `r` es
 # este nodo, con los ayudantes de abajo. Para agregar una: el archivo y su nombre en LISTA.
 
-const LISTA := ["especiales", "noches", "bolsa", "guardado", "capilla", "entrada_jefe", "dialogo", "marro", "menu", "buffs", "taller", "escenas"]
+const LISTA := ["especiales", "noches", "bolsa", "guardado", "capilla", "entrada_jefe", "dialogo", "marro", "menu", "buffs", "taller", "tutorial", "misiones", "dia1", "carga", "sueno", "escenas"]
 const CARPETA := "res://tools/comprobaciones/"
 const RESPALDO := "user://_respaldo_comprobaciones/"
-const ARCHIVOS := ["partida.cfg", "noches.cfg", "libreta.cfg", "taller.cfg", "personaje.cfg"]
+const ARCHIVOS := ["partida.cfg", "noches.cfg", "libreta.cfg", "taller.cfg", "personaje.cfg", "arranque.cfg"]
 const FALTABAN := "faltaban.txt"
 
 var fallas := 0

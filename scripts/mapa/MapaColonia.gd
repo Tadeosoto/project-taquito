@@ -33,6 +33,8 @@ func _enter_tree() -> void:
 	abierto_24h = marcas is Dictionary and bool(marcas.get("abierto_24h", false))
 	if marcas is Dictionary and marcas.get("ambiente") is Dictionary:
 		_ambiente(marcas["ambiente"])
+	# La ruta del minimapa (RutaMinimapa): tambien en la colonia que ya trae la escena (su .tscn no la pone)
+	_poner("Minimapa", "banquetas_path", DATOS % [cual, "banquetas.json"])
 	if cual == colonia:
 		return   # la escena ya apunta a ella
 	var puntos := DATOS % [cual, "puntos.json"]

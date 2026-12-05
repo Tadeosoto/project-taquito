@@ -336,6 +336,12 @@ func _objetivo_en_mapa() -> void:
 	if not Misiones.hay_objetivo:
 		return
 	var p := _en_pantalla(ZonasMapa.a_mapa(Misiones.objetivo.x, Misiones.objetivo.y))
+	if Misiones.objetivo_letra != "":
+		# Un dador (la guia del tutorial): su letra en rojo, encima de la dorada de _dadores_en_mapa
+		_trazos.draw_circle(p, 9.0, Color.BLACK)
+		_trazos.draw_circle(p, 7.5, ROJO)
+		_texto_en(_trazos, Misiones.objetivo_letra, p + Vector2(0.0, 4.0), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		return
 	if Misiones.objetivo_radio > 0.0:
 		_trazos.draw_arc(p, Misiones.objetivo_radio * _escala(), 0.0, TAU, 32, ROJO, 1.5)
 	var rombo := PackedVector2Array([p + Vector2(0.0, -7.0), p + Vector2(7.0, 0.0), p + Vector2(0.0, 7.0), p + Vector2(-7.0, 0.0)])

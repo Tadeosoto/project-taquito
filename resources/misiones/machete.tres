@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="MisionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/MisionData.gd" id="1_mision"]
+[ext_resource type="Script" path="res://scripts/PasoMision.gd" id="2_paso"]
+[ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="3_item"]
+[ext_resource type="Resource" path="res://resources/productos/machete.tres" id="4_machete"]
+
+[sub_resource type="Resource" id="paso_comprar"]
+script = ExtResource("2_paso")
+tipo = 0
+texto = "Compra un machete en la ferretería"
+objetos = Array[ExtResource("3_item")]([ExtResource("4_machete")])
+lugar = "giro:ferreteria"
+
+[sub_resource type="Resource" id="paso_regresar"]
+script = ExtResource("2_paso")
+tipo = 1
+texto = "Enséñale el machete al guardia de la reja"
+
+[resource]
+script = ExtResource("1_mision")
+id = "machete"
+nombre = "El machete"
+modelo = "hombre_04"
+oferta = "¿Y con qué vas a pelear, con las uñas? Cómprate un machete en la ferretería y enséñamelo."
+aceptada = "La ferretería está en la calle del mercado. Luego me buscas aquí, en la reja."
+recuerda = "Sin machete no te dejo ni acercarte a la reja."
+gracias = "Ese sí corta. Cuando te rodeen: clic derecho para cubrirte y Alt para rodar. No se te olvide."
+despedida = "Con ese machete ya puedes cuidar la reja. Habla con el padre Chuy."
+pasos = Array[ExtResource("2_paso")]([SubResource("paso_comprar"), SubResource("paso_regresar")])
+pesos = 40
+donde = "marca:Guardia_poniente"
+una_vez = true
+principal = true
+inicial = "G"
+quien = "El guardia de la reja"

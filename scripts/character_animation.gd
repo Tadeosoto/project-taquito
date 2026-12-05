@@ -93,8 +93,14 @@ const ARRIBA := ["Spine", "Chest", "UpperChest", "Neck", "Head"]
 const ARRIBA_LADOS := ["Shoulder", "UpperArm", "LowerArm", "Hand", "IndexProximal",
 	"IndexIntermediate", "IndexDistal"]
 
-# Trae algo en las manos: camina distinto (Player.cargar)
-var cargando := false
+# Trae algo en las manos (Player.cargar): los brazos sostienen la carga siempre (Walk_Carry de la cintura para
+# arriba, "brazos_carga") y las piernas siguen con lo suyo: quieto, caminar con carga, correr o el brinco (JJ, 2026-12-05:
+# parado bajaba los brazos y la cosa flotaba, y corriendo se deslizaba)
+var cargando := false:
+	set(valor):
+		cargando = valor
+		if _arbol:
+			_arbol.set("parameters/brazos_carga/blend_amount", 1.0 if valor else 0.0)
 
 var _arbol: AnimationTree
 var _accion_nodo: AnimationNodeBlend2  # su filtro (parte de arriba) se prende al caminar golpeando
@@ -151,6 +157,7 @@ func _ready() -> void:
 	_arbol.root_node = _arbol.get_path_to(self)
 	_arbol.tree_root = _armar_arbol()
 	_arbol.active = true
+	_arbol.set("parameters/brazos_carga/blend_amount", 1.0 if cargando else 0.0)
 	# Las transiciones empiezan sin estado: sin esto todo sale en pose T
 	for inicio: Array in [["pies", "quieto"], ["apunta", "sostiene"], ["cual", "golpe_a"], ["estado", "vivo"]]:
 		_arbol.set("parameters/%s/transition_request" % inicio[0], inicio[1])
@@ -203,10 +210,16 @@ func _armar_arbol() -> AnimationNodeBlendTree:
 	raiz.add_node("apunta", apunta)
 	_clip(raiz, "c_sostiene", "Pistol_Idle", "apunta", 0)
 	raiz.connect_node("apunta", 1, "mira")
+	# Los brazos con la carga, encima de las piernas (ver `cargando`)
+	var brazos := AnimationNodeBlend2.new()
+	_filtrar(brazos, arriba)
+	raiz.add_node("brazos_carga", brazos)
+	raiz.connect_node("brazos_carga", 0, "paso")
+	_clip(raiz, "c_brazos_carga", "Walk_Carry", "brazos_carga", 1)
 	var pistola := AnimationNodeBlend2.new()
 	_filtrar(pistola, arriba)
 	raiz.add_node("pistola", pistola)
-	raiz.connect_node("pistola", 0, "paso")
+	raiz.connect_node("pistola", 0, "brazos_carga")
 	raiz.connect_node("pistola", 1, "apunta")
 
 	var recarga := AnimationNodeOneShot.new()
@@ -374,7 +387,8 @@ func update_animation(is_moving: bool, is_airborne: bool, is_sprinting: bool = f
 		modo = "camina"
 		natural = CAMINA_VEL
 	elif is_moving:
-		modo = "carga" if cargando else ("carrera" if is_sprinting else "trote")
+		# Con carga: camina con Walk_Carry, pero corriendo las piernas corren (con Walk_Carry se deslizaba)
+		modo = "carrera" if is_sprinting else ("carga" if cargando else "trote")
 		natural = CARRERA_VEL if is_sprinting else TROTE_VEL
 	_pedir("pies", modo)
 	_moviendo = is_moving

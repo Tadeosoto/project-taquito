@@ -121,6 +121,9 @@ var foco_alcance := FOCO_ALCANCE
 const INTERIOR_BRAZO := 1.8
 const INTERIOR_PITCH := -12.0
 const INTERIOR_CAMBIA := 5.0
+const TIANGUIS_GRUPO := 1000    # los tramos de tianguis como interiores: grupos aparte de los de la favela
+const TIANGUIS_ORILLA := 1.0    # m de mas a cada lado del arroyo (los puestos llegan a la banqueta)
+const YONKE_DADOR := 3.0       # m a un lado de la flecha del yonke, donde se para La Chava (la mision del yonke)
 const BOTIN_BOLSA := "res://resources/productos/takis_tazo.tres"
 const BOTIN_CURACION := ["res://resources/productos/tacos.tres", "res://resources/productos/caguama.tres"]
 
@@ -679,6 +682,11 @@ func _tianguis(marca: Dictionary) -> void:
 	t.lona = String(marca.get("lona", ""))
 	t.de_noche = MapaColonia.abierto_24h
 	add_child(t)
+	# Adentro del tianguis la camara baja y se acerca, como en las casas de la favela (_camara_interior): desde arriba
+	# solo se veian los toldos (JJ, 2026-12-05). Un "interior" del largo del tramo y del ancho del arroyo, sin techos
+	var centro := t.transform * Transform3D(Basis.IDENTITY, Vector3(t.largo * 0.5, 0.0, 0.0))
+	_interiores.append({"inversa": centro.affine_inverse(), "grupo": TIANGUIS_GRUPO + _interiores.size(),
+		"medio": Vector2(t.largo * 0.5, t.arroyo * 0.5 + TIANGUIS_ORILLA), "nombres": []})
 	# El bullicio del mercado, en medio del tramo. De noche se calla con su gente (Tianguis._revisar),
 	# salvo en una colonia abierta toda la noche (La Gotera)
 	var bullicio := AmbienteZona.new()
@@ -738,8 +746,72 @@ func _casa_propia(marca: Dictionary) -> void:
 func _despertar_en(casa: Node) -> void:
 	for i in 3:
 		await get_tree().process_frame
+	# Del sueno de la partida nueva (DefensaTinaco.terminar_sueno): primero el texto de la fortaleza
+	var guardado := get_node_or_null("/root/Guardado")
+	if guardado and guardado.intro_fortaleza:
+		guardado.intro_fortaleza = false
+		var cine := Cinematica.new()
+		cine.jugador = _jugador
+		cine.tomas = _tomas_fortaleza()
+		get_tree().current_scene.add_child(cine)
+		await cine.correr()
 	if is_instance_valid(casa):
 		casa.despertar(TEXTO_DESPIERTAS)
+
+
+# Guion 2 (docs/lore.md 1, JJ 2026-12-05): la reja de afuera, la reja desde arriba, el tinaco de la Virgen y tu casa.
+# Sale de las marcas de la colonia; si falta alguna, esa linea va en negro
+const GUION_FORTALEZA := [
+	"Todo fue un sueño.",
+	"Para no amanecer comidos, los barrios se encerraron: bardas, rejas y alguien que las cuide de noche.",
+	"Adentro no entran los cuicos. Y de noche, tampoco los demonios, como les dicen aquí.",
+	"Tú vives en Parques de Santa Mugre, la fortaleza de la Virgen del Tinaco.",
+	"Antes de salir a los vergazos, tienes otras chambitas.",
+]
+
+
+func _tomas_fortaleza() -> Array:
+	var g: Array = GUION_FORTALEZA
+	var tomas: Array = [{"texto": g[0], "negro": true, "dura": 2.5}]
+	var reja := _marca_tipo("salida_colonia")
+	var tinaco := _marca_tipo("tinaco")
+	var casa := _marca_tipo("casa_propia")
+	var arriba := Vector3.UP
+	if reja.is_empty():
+		tomas.append({"texto": g[1], "negro": true, "dura": 4.0})
+		tomas.append({"texto": g[2], "negro": true, "dura": 4.0})
+	else:
+		var r := lugar(reja).origin
+		# Afuera: del centro de la colonia (el tinaco de la plaza, o tu casa) hacia la reja, y mas alla
+		var centro := lugar(tinaco).origin if not tinaco.is_empty() else (lugar(casa).origin if not casa.is_empty() else r + Vector3.RIGHT)
+		var hacia_reja := Vector3(r.x - centro.x, 0.0, r.z - centro.z).normalized()
+		var afuera := r + hacia_reja * 22.0
+		var lado := hacia_reja.cross(arriba).normalized()
+		tomas.append({"texto": g[1], "desde": afuera + lado * 8.0 + arriba * 5.0, "hacia": afuera - lado * 4.0 + arriba * 4.0,
+				"mira": r + arriba * 2.0, "dura": 5.0})
+		tomas.append({"texto": g[2], "desde": r + hacia_reja * 4.0 + arriba * 12.0, "hacia": r - hacia_reja * 6.0 + arriba * 15.0,
+				"mira": r - hacia_reja * 40.0, "dura": 5.0})
+	if tinaco.is_empty():
+		tomas.append({"texto": g[3], "negro": true, "dura": 4.0})
+	else:
+		var c := lugar(tinaco).origin
+		tomas.append({"texto": g[3], "desde": c + Vector3(18, 7, 12), "hacia": c + Vector3(12, 5, 8), "mira": c + arriba * 2.5, "dura": 5.0})
+	if casa.is_empty():
+		tomas.append({"texto": g[4], "negro": true, "dura": 3.5})
+	else:
+		var t := lugar(casa)
+		var calle := t.basis.z.normalized()
+		var o := t.origin
+		tomas.append({"texto": g[4], "desde": o + calle * 14.0 + arriba * 4.0, "hacia": o + calle * 9.0 + arriba * 3.0,
+				"mira": o + arriba * 1.5, "dura": 4.0})
+	return tomas
+
+
+func _marca_tipo(tipo: String) -> Dictionary:
+	for marca: Dictionary in _marcas:
+		if marca.get("tipo") == tipo:
+			return marca
+	return {}
 
 
 # La flecha amarilla de adentro de una reja de la avenida: pisarla regresa al mapa grande (map_test)
@@ -932,6 +1004,12 @@ func _tinaco_comunitario(marca: Dictionary) -> void:
 
 
 func _yonke(marca: Dictionary) -> void:
+	# La Chava da la mision del yonke parada a un lado de la flecha (marca:Yonke de las misiones), y la flecha cuenta
+	# como la puerta del giro "yonke" (a donde apunta el paso de hacer los tenis)
+	var frente := lugar(marca)
+	frente.origin = frente * (YonkeMapa.FLECHA_EN + Vector3(YONKE_DADOR, 0.0, 1.0))
+	puntos_mision["Yonke"] = frente
+	puertas.append({"giro": "yonke", "frente": lugar(marca) * (YonkeMapa.FLECHA_EN + Vector3(0.0, 0.0, 1.5))})
 	var yonke := YonkeMapa.new()
 	yonke.name = "Yonke"
 	yonke.transform = lugar(marca)

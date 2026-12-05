@@ -248,6 +248,7 @@ La fe del barrio. No es una religión organizada: es un tinaco manchado, una se�
 | **Zona** | Parques de Santa Mugre (el templo; antes, la capilla de Los Garrafones) |
 | **Horario** | Madrugada (4-7) y misa de 7; de noche no abre |
 | **Oficio** | Cura de barrio; administra el pozo bajo el templo |
+| **En la fortaleza** | ✅ (JJ, 2026-12-05) El jefe de Santa Mugre: la gente, bien persinada, lo escogió, y él mantiene el orden. El jugador lo conoce en la reja, cuando ofrece la guardia; luego vuelve al atrio. Te explica el tinaco que ya viste en la misión del Birrias (lore §9) |
 | **Te da** | Agua limpia (con cupo), techo, la misión del filtro |
 | **Quiere** | Que su gente no se muera y que nadie le cierre el templo |
 | **Teme** | Que la diócesis venda el filtro, que GelA lo clausure o que alguien le diga qué le quita el agua a la gente |

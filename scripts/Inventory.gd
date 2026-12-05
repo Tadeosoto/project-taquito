@@ -144,9 +144,13 @@ func mejor_curacion(falta: int) -> int:
 	if del_bolsillo and del_bolsillo.curacion > 0:
 		return _lugar_de(del_bolsillo)
 	var mejor := -1
+	var misiones := get_node_or_null("/root/Misiones")
 	for i in items.size():
 		var item := items[i]
 		if item.curacion <= 0:
+			continue
+		# Lo que piden tus misiones no se lo come la Q (los Jarritos del de la cangurera)
+		if misiones and cantidades[i] <= misiones.reservado(item):
 			continue
 		if mejor < 0:
 			mejor = i

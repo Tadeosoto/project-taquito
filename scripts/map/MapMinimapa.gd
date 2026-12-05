@@ -9,6 +9,7 @@ extends CanvasLayer
 # (la defensa del tinaco dibuja su barricada).
 
 const DATOS := "res://resources/map/minimapa.json"
+const RUTA_COLOR := Color(1.0, 0.82, 0.25)
 const PUNTOS := "res://resources/map/puntos_mapa.json"
 const COLORES := {
 	"oxxo": Color(0.9, 0.15, 0.1),
@@ -61,6 +62,10 @@ var _iconos: Array = []              # [{tipo, x, z}, ...] del minimapa.json de 
 
 # Lo que se calcula cada cuadro y usa _dibujar_marcas
 var _pos := Vector2.ZERO
+# La ruta a pie al objetivo (RutaMinimapa), solo en las colonias de Blender: banquetas_path lo pone MapaColonia
+@export_file("*.json") var banquetas_path := ""
+var _ruta: RutaMinimapa
+var _ruta_revisada := -100000
 var _jugador_pos := Vector2.ZERO
 var _adelante := Vector2(0.0, -1.0)
 var _derecha := Vector2(1.0, 0.0)
@@ -164,11 +169,46 @@ func _dibujar_objetivo(centro: Vector2, limite: float) -> void:
 		_marcas.draw_arc(centro + p, radio, 0.0, TAU, 24, OBJETIVO_COLOR, 1.5)
 	if p.length() > limite:
 		p = p.normalized() * limite
-	if int(Time.get_ticks_msec() / OBJETIVO_PARPADEA_MS) % 2 == 0:
+	if int(Time.get_ticks_msec() / OBJETIVO_PARPADEA_MS) % 2 == 0 and misiones.objetivo_letra != "":
+		# Un dador (la guia del tutorial): su letra, como en _dibujar_dadores pero roja
+		_marcas.draw_circle(centro + p, 5.5, NEGRO)
+		_marcas.draw_circle(centro + p, 4.5, OBJETIVO_COLOR)
+		_marcas.draw_string(ThemeDB.fallback_font, centro + p + Vector2(-3.5, 3.5), misiones.objetivo_letra,
+			HORIZONTAL_ALIGNMENT_CENTER, 7.0, 9, Color.WHITE)
+	elif int(Time.get_ticks_msec() / OBJETIVO_PARPADEA_MS) % 2 == 0:
 		var rombo := PackedVector2Array([centro + p + Vector2(0.0, -5.0), centro + p + Vector2(5.0, 0.0), centro + p + Vector2(0.0, 5.0), centro + p + Vector2(-5.0, 0.0)])
 		_marcas.draw_colored_polygon(rombo, OBJETIVO_COLOR)
 		rombo.append(rombo[0])
 		_marcas.draw_polyline(rombo, NEGRO, 1.0)
+
+
+# La ruta por las banquetas hasta el objetivo: se pide una vez por segundo como mucho, y solo se recalcula si cambio
+# el objetivo o te saliste de ella (RutaMinimapa.hay_que_rehacer)
+func _dibujar_ruta(centro: Vector2, limite: float) -> void:
+	var misiones := get_node_or_null("/root/Misiones")
+	if banquetas_path == "" or misiones == null or not misiones.hay_objetivo or _player == null:
+		return
+	if _ruta == null:
+		_ruta = RutaMinimapa.de_archivo(banquetas_path)
+		if _ruta == null:
+			banquetas_path = ""
+			return
+	var yo := Vector2(_player.global_position.x, _player.global_position.z)
+	var ahora := Time.get_ticks_msec()
+	if ahora - _ruta_revisada > 1000:
+		_ruta_revisada = ahora
+		if _ruta.hay_que_rehacer(yo, misiones.objetivo):
+			_ruta.rehacer(yo, misiones.objetivo)
+	if _ruta.ruta.size() < 2:
+		return
+	var linea := PackedVector2Array()
+	for punto in _ruta.ruta:
+		var p := _a_pantalla(punto)
+		if p.length() > limite:
+			p = p.normalized() * limite
+		linea.append(centro + p)
+	_marcas.draw_polyline(linea, NEGRO, 3.5)
+	_marcas.draw_polyline(linea, RUTA_COLOR, 2.0)
 
 
 # Los negocios "punto" de la mafia que ya conoces (Misiones.puntos_vistos): una P en un cuadro negro
@@ -358,6 +398,7 @@ func _dibujar_marcas() -> void:
 
 	_dibujar_puntos_mafia(centro, limite)
 	_dibujar_dadores(centro, limite)
+	_dibujar_ruta(centro, limite)
 	_dibujar_objetivo(centro, limite)
 	_dibujar_zombis(centro, limite)
 	_dibujar_grupo(centro, limite)

@@ -1,3 +1,4 @@
+class_name DefensaTinaco
 extends Node3D
 
 # Escena de prueba de la defensa del tinaco ("Vela del tinaco", docs/misiones.md §0):
@@ -150,6 +151,26 @@ var _fundido: ColorRect
 var _en_transicion := false   # entre el menu y la noche siguiente
 var _creador_abierto := false
 
+# El sueno (JJ, 2026-12-05; docs/diseno-progresion.md 3): la partida nueva empieza aqui (Inicio._jugar). Texto sobre
+# el parque (Cinematica, TOMAS_SUENO), una noche normal en facil con pistola y machete (sin especiales, sin mochila,
+# Q sin limite) y pistas de controles (PistasSueno). Ganes o pierdas, se corta: despiertas en tu casa de Santa Mugre
+# (Colonia: el texto de la fortaleza y luego CasaPropia.despertar). Lo prende Inicio; se apaga al despertar
+static var sueno := false
+const SUENO_ESCENA := "res://scenes/mapa.tscn"
+const SUENO_MACHETE := preload("res://resources/productos/machete.tres")
+const SUENO_FUNDIDO := 1.2      # s a negro al acabar
+# Guion 1 (docs/lore.md 1): las lineas del texto del parque, en orden; las tomas las arma _tomas_sueno
+const GUION_SUENO := [
+	"Guadalajara, 2033.",
+	"De día, la ciudad jala como siempre: camiones llenos, tianguis, tacos, la novela de las nueve.",
+	"De noche, la calle se llena de cricosos, agresivos como su ptm.",
+	"Los jala el ruido y el agua limpia, que es cara. Repartirla es ilegal, así que se hace de noche, donde no hay ley.",
+	"Tú creciste sin padres, de casa prestada en casa prestada, a puro vergazo. En cualquier otra ciudad eso no sirve de nada. En esta, sí.",
+	"Ahora trabajas de noche para la compañía de agua de Chava. Pones bocinas y un tinaco lleno en un parque; los cricosos llegan en bola, y ahí los matas.",
+	"Mientras tanto, las camionetas reparten el agua por las casas de fuera.",
+	"Esta noche te toca el parque.",
+]
+
 
 func _enter_tree() -> void:
 	_elegir_sitio()
@@ -219,10 +240,12 @@ func _ready() -> void:
 	_ciclo.amanecio.connect(_fin)
 	# Si se lanza directo (sin lanzador), es el godmode de mecanicas. El refugio pone CARRERA
 	# antes de cargar esta escena.
+	if PasoJefe.desde_juego:
+		sueno = false   # un tinaco del mapa nunca es el sueno (por si se quedo prendido)
 	var pruebas = _pruebas()
 	# Desde el juego (PasoJefe, una mision ENTRAR_A a esta escena) no es un test: tu equipo, sin
 	# godmode, sin carrera ni registro, y al acabar vuelves al mapa
-	if pruebas and pruebas.modo == 0 and not PasoJefe.desde_juego:
+	if pruebas and pruebas.modo == 0 and not PasoJefe.desde_juego and not sueno:
 		pruebas.preparar_test(pruebas.Modo.GODMODE, pruebas.dificultad, pruebas.duracion_noche)
 	var semilla := 0
 	var capturas := ""
@@ -253,7 +276,11 @@ func _ready() -> void:
 	if not sitio.is_empty():
 		modo = sitio["modo"]
 		modo_arg = true
-	if pruebas:
+	# El sueno: la noche de siempre, en facil (JJ), sin tocar lo que traiga Pruebas
+	if sueno:
+		modo = "facil"
+		modo_arg = true
+	if pruebas and not sueno:
 		if not modo_arg:
 			modo = pruebas.dificultad
 		if not noche_arg:
@@ -274,6 +301,8 @@ func _ready() -> void:
 	if capturas != "":
 		_capturas(capturas)
 		return
+	if sueno:
+		await _intro_sueno()
 	_iniciar_noche()
 	if monitor_pedido:
 		_crear_monitor()
@@ -315,6 +344,18 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	# En el sueno no hay creador (C) ni barricada nueva (G); Esc dos veces lo salta si ya despertaste otra vez
+	if sueno:
+		if event.physical_keycode == KEY_ESCAPE and is_instance_valid(_salta_sueno) and not _noche_cerrada:
+			var ahora := Time.get_ticks_msec()
+			if ahora - _esc_antes <= SALTA_SUENO_MS:
+				_terminado = true
+				_cerrar_noche(false, false)
+			_esc_antes = ahora
+		elif event.physical_keycode == KEY_M:
+			_musica_apagada = not _musica_apagada
+			_musica.stream_paused = _musica_apagada
 		return
 	if _listo and event.physical_keycode == KEY_C and not PasoJefe.desde_juego and not (_pruebas() and _pruebas().es_carrera()):
 		_cambiar_personaje()
@@ -390,10 +431,16 @@ func _dar_provisiones() -> void:
 # Arranque de la noche (las dos ramas del test): estado, dificultad, registro y musica.
 func _iniciar_noche() -> void:
 	var pruebas = _pruebas()
-	var godmode: bool = not PasoJefe.desde_juego and (pruebas == null or pruebas.modo == MODO_GODMODE)
+	var godmode: bool = not PasoJefe.desde_juego and not sueno and (pruebas == null or pruebas.modo == MODO_GODMODE)
 	noche = pruebas.noche if (pruebas and pruebas.modo == MODO_CARRERA) else 1
 	# En los tests no hay drops de zombis: todo se compra con la paga
 	_zombis.paga_muertes = PasoJefe.desde_juego
+	if sueno:
+		_aplicar_sueno()
+		_aplicar_noche()
+		_preparar_noche()
+		_arrancar_reloj()
+		return
 	if PasoJefe.desde_juego:
 		pass
 	elif godmode:
@@ -635,6 +682,9 @@ func _cerrar_noche(gano: bool, desmayo: bool) -> void:
 	if _noche_cerrada:
 		return
 	_noche_cerrada = true
+	if sueno:
+		_despertar()
+		return
 	if PasoJefe.desde_juego:
 		_volver_al_mapa(gano, desmayo)
 		return
@@ -1003,3 +1053,141 @@ func _capturas(carpeta: String) -> void:
 	var minimapa := _minimapa.mapa as Texture2D
 	minimapa.get_image().save_png(carpeta.path_join("minimapa.png"))
 	get_tree().quit()
+
+
+# --- El sueno (la partida nueva) ---
+
+# El texto del parque: de dia la calle, de noche el tinaco, tu, las bocinas y las camionetas. La noche aun no corre
+func _intro_sueno() -> void:
+	_jugador.detener()
+	# Las camionetas se acomodan un cuadro de fisica despues de la barricada
+	for i in 3:
+		await get_tree().physics_frame
+	var cine := Cinematica.new()
+	cine.jugador = _jugador
+	cine.tomas = _tomas_sueno()
+	add_child(cine)
+	await cine.correr()
+	_jugador.reanudar()
+
+
+func _tomas_sueno() -> Array:
+	var c := _centro
+	var yo := _jugador.global_position
+	var arriba := Vector3.UP
+	var dia := func() -> void: _ciclo.fijar_tiempo(SUENO_DIA)
+	var noche_ya := func() -> void: _ciclo.reiniciar_noche()
+	var bocina := c + Vector3(BOCINA_VISTA, 1.4, 0.0)
+	if _decoracion and not _decoracion.bocinas.is_empty():
+		bocina = _decoracion.bocinas[0].global_position + arriba * 1.6
+	var camioneta := c + Vector3(-12.0, 1.0, 0.0)
+	if _decoracion and not _decoracion.camionetas().is_empty():
+		camioneta = _decoracion.camionetas()[0].global_position + arriba * 1.0
+	var desde_bocina := c + (bocina - c).normalized() * 1.5 + arriba * 1.3
+	var g: Array = GUION_SUENO
+	return [
+		{"texto": g[0], "antes": dia, "desde": c + Vector3(-55, 30, 45), "hacia": c + Vector3(-35, 26, 55), "mira": c, "dura": 3.5},
+		{"texto": g[1], "desde": c + Vector3(-35, 26, 55), "hacia": c + Vector3(-5, 22, 60), "mira": c, "dura": 5.0},
+		{"texto": g[2], "antes": noche_ya, "desde": c + Vector3(40, 2.5, 30), "hacia": c + Vector3(30, 2.5, 26), "mira": c + arriba, "dura": 4.5},
+		{"texto": g[3], "desde": c + Vector3(14, 6, 14), "hacia": c + Vector3(6, 3.5, 6), "mira": c + arriba * 1.5, "dura": 6.0},
+		{"texto": g[4], "desde": yo + Vector3(3.5, 1.2, 3.5), "hacia": yo + Vector3(2.2, 1.0, 2.2), "mira": yo + arriba * 0.6, "dura": 6.5},
+		{"texto": g[5], "desde": desde_bocina, "hacia": desde_bocina + arriba * 0.6, "mira": bocina, "dura": 6.5},
+		{"texto": g[6], "desde": camioneta + Vector3(6, 3, 6), "hacia": camioneta + Vector3(4, 2.5, -4), "mira": camioneta, "dura": 4.5},
+		{"texto": g[7], "dura": 2.5},
+	]
+
+
+const SALTA_SUENO_MS := 1500    # ms entre los dos Esc que saltan el sueno
+const ARRANQUE_CFG := "user://arranque.cfg"   # de todas las ranuras: alguien ya desperto del sueno
+var _salta_sueno: Label = null
+var _esc_antes := -100000
+const SUENO_DIA := 60.0     # s del ciclo: media manana, para las dos tomas de dia
+const BOCINA_VISTA := 5.4   # m del tinaco a una bocina si la decoracion aun no esta
+
+
+# Solo pistola y machete, sin especiales, sin mochila y la Q sin limite (un taco que no se gasta)
+func _aplicar_sueno() -> void:
+	var inventario := get_node("/root/Inventory")
+	inventario.items.clear()
+	inventario.mochila = null
+	inventario.add_item(SUENO_MACHETE)
+	inventario.add_item(TACOS)
+	inventario.equipada = SUENO_MACHETE
+	Inventory.curas_infinitas = true
+	inventario.inventory_changed.emit()
+	Player.golpe_cargado = false
+	Player.giro_aereo = false
+	Player.estocada_aerea = false
+	var mochila := get_node_or_null("InventoryUI")
+	if mochila:
+		mochila.process_mode = Node.PROCESS_MODE_DISABLED
+		mochila.visible = false
+	get_node("/root/Salud").llenar()
+	_jugador.cambiar_arma(1)
+	if ya_desperto() and _salta_sueno == null:
+		_salta_sueno = Label.new()
+		_salta_sueno.text = "Esc dos veces: saltar el sueño"
+		_salta_sueno.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		_salta_sueno.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_salta_sueno.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_salta_sueno.offset_right = -8.0
+		_salta_sueno.offset_bottom = -6.0
+		_salta_sueno.add_theme_font_size_override("font_size", 9)
+		_salta_sueno.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+		var capa := CanvasLayer.new()
+		capa.layer = 9
+		add_child(capa)
+		capa.add_child(_salta_sueno)
+	if get_node_or_null("PistasSueno") == null:
+		var pistas := PistasSueno.new()
+		pistas.name = "PistasSueno"
+		add_child(pistas)
+
+
+# Se acabo el sueno (gano, perdio o se desmayo): a negro, se limpia lo prestado y despiertas en tu casa
+func _despertar() -> void:
+	var capa := CanvasLayer.new()
+	capa.layer = 40
+	capa.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(capa)
+	var negro := ColorRect.new()
+	negro.color = Color(0, 0, 0, 0)
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	capa.add_child(negro)
+	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(negro, "color:a", 1.0, SUENO_FUNDIDO)
+	await tween.finished
+	terminar_sueno()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SUENO_ESCENA)
+
+
+# Deja la partida como la dejo el creador: nada de lo prestado en el sueno, y en Santa Mugre amaneces con el texto
+# de la fortaleza. Las pistas que ya enseño el sueno no salen el Dia 1. Estatico: tambien lo usan las pruebas
+static func terminar_sueno() -> void:
+	sueno = false
+	var arranque := ConfigFile.new()
+	arranque.set_value("sueno", "desperto", true)
+	arranque.save(ARRANQUE_CFG)
+	Inventory.curas_infinitas = false
+	var arbol := Engine.get_main_loop() as SceneTree
+	var raiz := arbol.root
+	raiz.get_node("/root/Inventory").reiniciar()
+	raiz.get_node("/root/Salud").reiniciar()
+	var misiones := raiz.get_node("/root/Misiones")
+	misiones.reiniciar()
+	for id: String in ["mover", "curarse", "atacar"]:
+		misiones.pistas_hechas[id] = true
+	var guardado := raiz.get_node("/root/Guardado")
+	guardado.despertar_en_casa = true
+	guardado.intro_fortaleza = true
+	PasoColonia.colonia = "santa_mugre"
+	# Ya despertaste: Continuar te deja en tu casa, no otra vez en el sueno
+	guardado.guardar_arranque(SUENO_ESCENA, true)
+
+
+# Alguna ranura ya desperto del sueno (se puede saltar: Esc dos veces)
+static func ya_desperto() -> bool:
+	var arranque := ConfigFile.new()
+	return arranque.load(ARRANQUE_CFG) == OK and bool(arranque.get_value("sueno", "desperto", false))

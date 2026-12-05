@@ -42,3 +42,14 @@ extends Resource
 # (la reja, el tinaco), no entra al diario y se juega en el momento (Misiones.empezar_en_lugar)
 enum Inicio { DADOR, LUGAR }
 @export var inicio: Inicio = Inicio.DADOR
+# Cuando la ofrece el dador (aparte de la hora de cada paso, PasoMision.cuando): DIA (hasta el aviso de atardecer),
+# NOCHE (ya oscuro: defender el tinaco) o SIEMPRE. `abierto_de_noche` cuenta como SIEMPRE
+enum HoraOferta { DIA, NOCHE, SIEMPRE }
+@export var hora_oferta: HoraOferta = HoraOferta.DIA
+# Principal (el tutorial y la historia): en los mapas sale la letra de quien la da (`inicial`). Las demas son
+# encargos y salen con "!" (docs/diseno-progresion.md 5)
+@export var principal := false
+# Quien la da, para el aviso al acabar la anterior ("La marchanta del mercado te busca"); vacio: el nombre de la mision
+@export var quien := ""
+# Lo que te dan al aceptarla (la resortera del tiro al blanco); los premios son al acabar
+@export var al_aceptar: Array[InventoryItemData] = []

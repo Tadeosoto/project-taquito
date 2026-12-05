@@ -60,7 +60,7 @@
 | **La Matraca** 💡 (propuesta de AG) | *"Suena como matraca de feria y no deja dormir a nadie. La herradura es contra las turbas."* | Ametralladora automática, cinta de 100, **mucho ruido**; gira antes de tirar, se calienta y pesa (no corres ni ruedas). Mercado ilegal (S7) | 2500 | 🧱 `models/armas/la_matraca/` |
 | **La Chicharra** 💡 (propuesta de AG) | *"Chiquita, rosa y escandalosa. Cuando empieza no hay quien la calle."* | Subfusil automático, cargador de 30; desde la cadera rocía, apuntando junta. Mercado ilegal (S7) | 1200 | 🧱 `models/armas/la_chicharra/` |
 | **Ballesta** | — | Silenciosa; se recuperan las flechas | 💡 | 🧱 `models/armas/ballesta/` |
-| **Resortera** | — | Silenciosa; piedras infinitas pero débil | 💡 | 🧱 `models/armas/resortera/` |
+| **Resortera** | $40, ferretería (✅ JJ 2026-12-05: para el sigilo; ya no la regala el tutorial) | Silenciosa; piedras infinitas pero débil | 💡 | 🧱 `models/armas/resortera/` |
 
 ---
 

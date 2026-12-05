@@ -56,6 +56,7 @@ var barricada: Barricada
 
 var _furgonetas: Array[Dictionary] = []   # {nodo, rollo, ruta, sale_a, estado, manguera, puntos, largo, queda}
 var _material_manguera: StandardMaterial3D
+var bocinas: Array[Node3D] = []           # los tripies (la cinematica del sueno, DefensaTinaco.TOMAS_SUENO)
 var _armado := 0                             # cuenta los armar(): uno viejo que espera ya no pone nada
 
 
@@ -66,6 +67,7 @@ func armar(de_barricada: Barricada, de_hordas: Hordas) -> void:
 	for hijo in get_children():
 		hijo.queue_free()
 	_furgonetas.clear()
+	bocinas.clear()
 	_armado += 1
 	global_position = barricada.global_position
 	_poner_bocinas()
@@ -89,6 +91,7 @@ func _poner_bocinas() -> void:
 		# Su +Z (el frente de la bocina) hacia afuera, a donde llega la horda
 		poste.rotation.y = atan2(cos(angulo), sin(angulo))
 		add_child(poste)
+		bocinas.append(poste)
 		_tubo(poste, tubo, POSTE_ALTO, Vector3(0.0, POSTE_ALTO / 2.0, 0.0), Vector3.ZERO)
 		for p in 3:
 			# Del piso (afuera, en su +Z) al tubo; girada en Y para repartir las tres
@@ -455,3 +458,12 @@ func _irse(nodo: Node3D, ruta: PackedVector3Array) -> void:
 		nodo.queue_free()
 		conductor.queue_free())
 	conductor.iniciar(nodo, ruta)
+
+
+# Las camionetas que siguen estacionadas (la cinematica del sueno las enseña)
+func camionetas() -> Array[Node3D]:
+	var lista: Array[Node3D] = []
+	for f: Dictionary in _furgonetas:
+		if is_instance_valid(f["nodo"]):
+			lista.append(f["nodo"])
+	return lista

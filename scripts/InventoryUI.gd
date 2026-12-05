@@ -136,6 +136,7 @@ var _cuentas: Array[Label] = []
 var _bolsillo_cajas := {}         # cual -> Panel
 var _bolsillo_cuentas := {}       # cual -> Label
 var _comando_botones: Array[Panel] = []
+var _raton_antes := -1             # el modo del raton al abrir (abierto se ve el cursor); -1 = cerrado
 var _comando_textos: Array[Label] = []
 var _titulo_mochila: Label
 var _cupo_label: Label
@@ -286,6 +287,9 @@ func abrir(sonar := true) -> void:
 	# (la foto del juego ya no se usa: Equipo pone al personaje en 3D)
 	get_tree().paused = true
 	visible = true
+	# Con el menu abierto se ve el cursor para escoger con el raton (JJ, 2026-12-05)
+	_raton_antes = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if sonar:
 		_sonar("menu_abrir")
 	_barra.control = not Input.get_connected_joypads().is_empty()
@@ -322,6 +326,9 @@ func cerrar(sonido := "inv_cerrar") -> void:
 	current_state = InventoryState.NAVIGATING
 	visible = false
 	get_tree().paused = false
+	if _raton_antes >= 0:
+		Input.mouse_mode = _raton_antes as Input.MouseMode
+		_raton_antes = -1
 
 
 # No se abre en una tienda, de cerca con un vendedor ni volando: ahi el jugador esta
@@ -500,6 +507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				Sonidos.tocar(self, "inv_usar", VOLUMEN_SONIDOS)
 			get_viewport().set_input_as_handled()
 		return
+	# WASD navega como las flechas (JJ, 2026-12-05): el arbol esta en pausa, asi que el jugador no camina
+	var flecha := _wasd(event)
+	if flecha:
+		event = flecha
 	var suelta := current_state != InventoryState.INSPECTING and current_state != InventoryState.COMBINING
 	if suelta and (event.is_action_pressed("inventory_tab_next") or event.is_action_pressed("inventory_tab_prev")):
 		_cambiar_pestana(1 if event.is_action_pressed("inventory_tab_next") else -1)
@@ -548,7 +559,64 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- La Mochila: cuadricula y comandos ---
 
+# W A S D -> inspect_up/left/down/right (las flechas), para que sirvan en todas las pestañas
+func _wasd(event: InputEvent) -> InputEventAction:
+	if not event is InputEventKey or event.echo:
+		return null
+	var accion: String = {KEY_W: "inspect_up", KEY_A: "inspect_left", KEY_S: "inspect_down", KEY_D: "inspect_right"}.get((event as InputEventKey).physical_keycode, "")
+	if accion == "":
+		return null
+	var nueva := InputEventAction.new()
+	nueva.action = accion
+	nueva.pressed = event.pressed
+	return nueva
+
+
+# El raton en la Mochila: clic en una casilla la escoge y otro clic abre sus botones; clic en un boton lo hace;
+# clic derecho regresa. true si lo tomo
+func _raton_mochila(event: InputEvent) -> bool:
+	if not event is InputEventMouseButton or not event.pressed:
+		return false
+	var boton := event as InputEventMouseButton
+	if boton.button_index == MOUSE_BUTTON_RIGHT:
+		_regresar()
+		return true
+	if boton.button_index != MOUSE_BUTTON_LEFT or current_state == InventoryState.INSPECTING:
+		return false
+	var lista := _comandos_visibles()
+	if _en_comandos:
+		for k in mini(_comando_botones.size(), lista.size()):
+			if _comando_botones[k].visible and _comando_botones[k].get_global_rect().has_point(boton.position):
+				comando_actual = lista[k]
+				_ejecutar_comando()
+				return true
+	var local := _lienzo.get_global_transform().affine_inverse() * boton.position
+	for i in inventory.get_item_count():
+		if not _rect_celda(i).has_point(local):
+			continue
+		if current_state == InventoryState.COMBINING:
+			current_item_index = i
+			_elegir_centro()
+			_terminar_combinacion()
+		elif i == current_item_index and not _en_comandos:
+			_sonar("menu_elegir")
+			_en_comandos = true
+			comando_actual = lista[0] if not lista.is_empty() else Comando.UTILIZAR
+			update_hint()
+		else:
+			_en_comandos = false
+			_sonar("menu_mover")
+			current_item_index = i
+			_elegir_centro()
+			update_hint()
+		return true
+	return false
+
+
 func _manejar_mochila(event: InputEvent) -> void:
+	if _raton_mochila(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("inventory_back"):
 		_regresar()
 		get_viewport().set_input_as_handled()
@@ -663,6 +731,12 @@ func _ejecutar_comando() -> void:
 			_sonar("inv_examinar")
 			set_inspection_mode(true)
 		Comando.UTILIZAR:
+			# Con algo en brazos (una mision) no se come ni se equipa nada (JJ, 2026-12-05)
+			var jugador := get_tree().get_first_node_in_group("jugador")
+			if jugador and jugador.has_method("trae_carga") and jugador.trae_carga():
+				_sonar("ui_error")
+				_mostrar_mensaje("Traes las manos ocupadas.")
+				return
 			_utilizar()
 		Comando.COMBINAR:
 			_sonar("menu_elegir")

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/PasoMision.gd" id="2_paso"]
 [ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="3_item"]
 [ext_resource type="Resource" path="res://resources/productos/tortillas.tres" id="3_tortillas"]
+[ext_resource type="Resource" path="res://resources/productos/tacos.tres" id="4_tacos"]
 
 [sub_resource type="Resource" id="paso_comprar"]
 script = ExtResource("2_paso")
@@ -22,12 +23,17 @@ objetos = Array[ExtResource("3_item")]([ExtResource("3_tortillas"), ExtResource(
 script = ExtResource("1_mision")
 id = "tortillas"
 nombre = "Tortillas para la vecina"
-modelo = "mujer_psx"
+modelo = "mujer_29"
 oferta = "No dejo la ropa a medias. ¿Me traes dos kilos de La Lupita? Te los pago."
 aceptada = "Que estén calientitas, eh. La Lupita está junto al tianguis."
 recuerda = "¿Y mis tortillas? Ya se me enfrió el caldo."
-gracias = "¡Calientitas! Tenga, por la vuelta."
+gracias = "¡Calientitas! Tenga, por la vuelta. Y cómase este taco, que anda pálido: con Q se lo come."
 despedida = "Ya comimos, mijo. Gracias."
 pasos = Array[ExtResource("2_paso")]([SubResource("paso_comprar"), SubResource("paso_entregar")])
 pesos = 70
 donde = "marca:Vecina_Lavadero"
+una_vez = true
+principal = true
+inicial = "V"
+quien = "La vecina del lavadero"
+premios = Array[ExtResource("3_item")]([ExtResource("4_tacos")])

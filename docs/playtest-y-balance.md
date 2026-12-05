@@ -6,6 +6,17 @@ La idea para que no abrume: **primero que todo funcione, luego que se sienta bie
 
 ## Dónde vamos (al abrir sesión, leer esto primero)
 
+**Nuevo arranque (JJ, 2026-12-05; `docs/diseno-progresion.md` §3, comprobación `sueno`):**
+- [x] Partida nueva: texto sobre el parque y luego el **sueño**, la defensa del tinaco en fácil con pistola y machete. No hay especiales ni mochila, la Q no se acaba y hay pistas de controles (`PistasSueno`).
+- [x] Ganes o pierdas, se corta: "Todo fue un sueño", el texto de la fortaleza sobre Santa Mugre, y despiertas en tu cama sin nada de lo prestado.
+- [x] (ronda 2) El Birrias: misión nueva antes de la reja; el perro se echa junto al tinaco de la Virgen. El padre Chuy está en la reja y luego regresa al atrio. Continuar a medio sueño te regresa al sueño. Si otra ranura ya despertó, "Esc dos veces" salta el sueño.
+- [x] Día 1 sin latas ni costales. El machete solo se compra, la resortera se vende en la ferretería ($40) y el padre Chuy se presenta junto al tinaco de la Virgen. Al aceptar la reja, el guardia te presta su pistola.
+- [ ] Ver en ventana:
+  - las tomas de cámara de los dos textos (pueden atravesar casas);
+  - que las pistas del sueño salgan a tiempo;
+  - el padre Chuy con `hombre_29` (JJ lo escogió; es el mismo modelo del profe de la cancha);
+  - pendiente de economía: las balas como objeto (hoy la pistola llega sola al acabar el tutorial; el guardia te la "presta" solo de palabra).
+
 **Pausa del playtest (2026-12-03):** después de `encargo`, JJ decidió que el inicio del juego y las misiones sin combate pasan a Santa Mugre como tutorial del Día 1 (§3.6, "El primer día"). Mientras se construye eso, el playtest misión por misión espera: al abrir sesión, Claude dice **"Hoy toca: <primer pendiente de esta lista>"** en vez de "Sigue: <misión>".
 
 Hecho el 2026-12-03 (en `testing-juanjo`; ver el registro de abajo):
@@ -16,11 +27,48 @@ Hecho el 2026-12-03 (en `testing-juanjo`; ver el registro de abajo):
 - [x] Los cinco buffs de la farmacia (`Bonos.tomar_buff`); la farmacia solo vende buffs; botiquín fuera; machete a $60.
 - [x] `encargo` rehecho: Vaporub de la farmacia, regala un Suero oral.
 
+- [x] (2026-12-04) Al empezar te guía a la primera misión: sin misión activa en Santa Mugre, la flecha y el minimapa van al dador de la primera del tutorial que falte (`MisionesMundo.TUTORIAL`), y abajo dice "Te buscan: …". Comprobación `tutorial`.
+- [x] (2026-12-04) `entrada_dia` quitada de `Misiones.ARCHIVOS`; las entregas a casas (`garrafones`, `medicina_noche`) no se ofrecen en Santa Mugre hasta abrir la reja (no marcaban nada adentro: JJ no supo a dónde ir).
+
+- [x] (2026-12-04) Las casas PSM con reja de Santa Mugre tienen caja de choque hasta la banqueta (se atravesaban la reja y la barda lateral). Santa Mugre reexportada.
+
+**Diseño nuevo de progresión y misiones (2026-12-04): `docs/diseno-progresion.md`; su §9 completo (pasos 1-8, cómo quedó en §9.1), y la comprobación `dia1` juega todo el tutorial headless.** Reemplaza los puntos 3 y 4 de abajo (tutorial y guardia) cuando JJ lo apruebe; sus preguntas abiertas están en su §8.
+
+Pendientes que vio JJ en ventana (2026-12-04), para otra sesión:
+- [ ] **La animación de cargar cosas se ve mal** (garrafones, el perro).
+- [x] (2026-12-04) La guía al dador ya no se confunde: parpadea su letra en rojo (no el rombo) y el aviso dice "<quien> te busca."
+- [ ] Resbaladilla y juegos junto a la zona del perro tapan el paso al claro de atrás; JJ: pueden quedarse.
+
+Lo que vio JJ en ventana el 2026-12-05 (arreglado, falta verlo):
+- [x] Te atorabas con un Jarritos de dos: ahora el texto lleva la cuenta "(1/2)", dice a qué tienda va la flecha, el dador dice "Te falta: …" y la Q no se come lo que piden tus misiones (`Misiones.reservado`).
+- [x] Las cosas de misión (latas, pelota, costales, chatarra, costal de chiles) llevan el haz de luz de los Takis especiales y ya no la flecha de entrar a un lugar; la pelota es más grande y naranja.
+- [x] La pista "2 para sacar la resortera" no se quitaba con el teclado ni salía si otra pista esperaba: ahora las del paso van primero y se quita al tener la resortera en la mano.
+- [x] Mochila: WASD como flechas en todas las pestañas y ratón (cursor visible; clic escoge, otro clic abre los botones, clic derecho regresa). Las flechas sí funcionaban headless con 2+ objetos: con uno solo no hay a dónde moverse.
+- [x] Los dadores del tutorial son civiles del pack con el Idle de Quaternius (el cholo del tianguis tenía los pies enterrados y la vecina temblaba con los modelos PSX viejos). El perro temblaba porque su pose "Sitting" de 1 ms estaba en bucle (`Gente.POSE_FIJA`).
+- [x] Sin jadeo al correr (solo con poca vida); la lista muestra solo la misión actual ("Tu primer día 3/9").
+- [x] En el tianguis la cámara baja y se acerca como en la favela (cada tramo es un interior de `Colonia._camara_interior`).
+
+Cargado y lo demás (JJ, 2026-12-05; comprobación `carga`):
+- [x] Con carga los brazos la sostienen siempre (parado, corriendo, en el aire) y las piernas siguen con lo suyo; corriendo ya no se desliza.
+- [x] Espacio (lejos de alguien) o el clic la sueltan; no hay brinco, armas, comer ni rodar con carga.
+- [x] Lo soltado lleva haz y punto en el minimapa, sigue donde lo dejaste al cambiar de escena, y a los 90 s (`CARGA_PIERDE`) la misión se reinicia.
+- [x] La ruta del minimapa no salía en Santa Mugre: `MapaColonia` se salía antes de pasarle las banquetas.
+- [x] Los "monos blancos" eran el ninja de `npc.tscn` sin modelo ni tinte: ahora sale un civil al azar. Sin los que platicaban afuera de las tiendas (`Gente.MAX_PLATICAN` 0).
+- [ ] Ver en ventana: la pose de los brazos con cada carga (la cosa va fija frente al pecho, `Player.CARGA_LUGAR`), entrar a una tienda y salir por la reja cargando.
+
+Para ver en ventana lo que la prueba headless no ve (2026-12-04):
+- [ ] La resortera en la mano (medidas de `Player.ARMAS_FUEGO["resortera"]` a ojo), su sonido (usa `lanzar`) y si se le atina a las latas.
+- [ ] Que el machete le pegue a los costales jugando (la prueba llama `recibir_golpe` directo).
+- [ ] Dónde caen latas, costales y chatarra (piso libre a la vista del dador); la ruta del minimapa (y medir con `tools/medir_mapa.tscn`); la lista a la izquierda y las pistas arriba no tapan nada.
+- [ ] Textos de los dadores nuevos (profe, guardia, La Chava) y si la explicación de tiliches y mejoras se entiende.
+- [ ] **Grind o minijuego para conseguir dinero si te quedas en ceros** (hoy: perro y garrafones recurrentes, lo que sueltan los zombis de noche, las maquinitas y el fiado de lo de misiones).
+- [ ] Los monos blancos sin skin que vio JJ: apretar F12 cuando salgan.
+
 Pendiente, en este orden:
 1. [ ] **JJ prueba en ventana**: Jugar → partida vacía → creador → despiertas en tu casa (con `-- --bitacora`). Que no se pierda la partida vieja (se muda sola al slot 1).
-2. [ ] **La resortera** (arma a distancia tier 1): objeto + entrada en `Pistola.ARMAS`, cargador corto, recarga sin fin, silenciosa, débil. Modelo en `models/armas/resortera/`.
-3. [ ] **Misiones del tutorial en Santa Mugre** (§3.6): tortillas (comida y curarse con Q), chiles, encargo (buffs), cangurera (Equipo; pasarla a de una vez y con lugar en Santa Mugre), pelota (da el **tubo**), **tiro al blanco** nueva (da la resortera, latas con los niños de la cancha), **el guardia de la reja te pide comprar el machete** en la ferretería, agua para la fila opcional (lore de la Virgen). Practicar el melee (costales o zombi amarrado del profe: sin decidir). Sacar del inicio de `map_test` las que se mueven; quitar `entrada_dia`.
-4. [ ] **La guardia de la reja al anochecer del Día 1**, pidiendo el tutorial completo (hoy `requiere` admite una sola misión: permitir varias o encadenarlas). Si anochece sin acabar: flecha y minimapa a la casa, "Ya es tarde, ve a dormir".
+2. [x] (2026-12-04) **La resortera** (arma a distancia tier 1): objeto + entrada en `Pistola.ARMAS`, cargador corto, recarga sin fin, silenciosa, débil. Modelo en `models/armas/resortera/`.
+3. [x] (2026-12-04, ver `docs/diseno-progresion.md` §9.1; la pelota no da el tubo) **Misiones del tutorial en Santa Mugre** (§3.6): tortillas (comida y curarse con Q), chiles, encargo (buffs), cangurera (Equipo; pasarla a de una vez y con lugar en Santa Mugre), pelota (da el **tubo**), **tiro al blanco** nueva (da la resortera, latas con los niños de la cancha), **el guardia de la reja te pide comprar el machete** en la ferretería, agua para la fila opcional (lore de la Virgen). Practicar el melee (costales o zombi amarrado del profe: sin decidir). Sacar del inicio de `map_test` las que se mueven.
+4. [x] (2026-12-04: cierra la cadena y aceptarla hace de noche; no hay "ya es tarde" porque el tiempo no pasa) **La guardia de la reja al anochecer del Día 1**, pidiendo el tutorial completo (hoy `requiere` admite una sola misión: permitir varias o encadenarlas). Si anochece sin acabar: flecha y minimapa a la casa, "Ya es tarde, ve a dormir".
 5. [ ] **Cama: dormir hasta la mañana o hasta la noche**; la noche dormida no cuenta para el contador ni los hitos.
 6. [ ] **Morir: despiertas en tu dormitorio**; lo equipable (armas, amuletos) se queda contigo; **lo consumible y el dinero quedan en la bolsa** (JJ, 2026-12-03), la que cuida el zombi líder (`GuardiaBolsa`). Hoy el dinero no se va a la bolsa: hay que agregarlo.
 7. [ ] **Viaje rápido a casa** fuera de combate (definir "en combate" y cuánto tiempo de juego pasa: pregunta abierta a JJ).

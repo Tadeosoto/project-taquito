@@ -92,7 +92,7 @@ Read the file before changing that system, and keep it in sync with the code. Fi
 **Read `docs/sistemas/misiones.md` before changing `Misiones`, `MisionesMundo`, a step type or a `lugar` keyword.** Design (givers, lines, pay) is in `docs/misiones.md`.
 
 Summary:
-- **Offers and the journal:** the `Misiones` autoload (`scripts/Misiones.gd`) holds the journal. People offer missions by day. Only `activa` advances, and each step has its hour (`PasoMision.cuando`).
+- **Offers and the journal:** `Misiones` (`scripts/Misiones.gd`) holds the journal; only `activa` advances. **Offers come only from `MisionesMundo._por_que_no`**. Design: `docs/diseno-progresion.md`.
 - **LUGAR missions** start at a place and stay out of the journal.
 - **Across scenes:** the state survives scene changes; only `Inicio` and the safehouse call `reiniciar()`.
 - **In the world:** `scripts/map/MisionesMundo.gd`, created by `Partida`, holds givers, arrow, delivery spots and map targets.

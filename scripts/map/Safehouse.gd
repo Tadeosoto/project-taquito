@@ -1087,6 +1087,8 @@ func _reiniciar() -> void:
 	_partida.reiniciar()
 	PiezasMapa.reiniciar()
 	Misiones.reiniciar()
+	# El safehouse prueba todo: sin la cadena del tutorial
+	Misiones.sin_tutorial = true
 	Tazos.reiniciar()
 	Tiliches.reiniciar()
 	Bonos.reiniciar()

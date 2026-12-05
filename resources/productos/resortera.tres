@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="InventoryItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://models/armas/resortera/resortera.scn" id="1_modelo"]
+[ext_resource type="Script" uid="uid://s387l0w3an5w" path="res://scripts/InventoryItemData.gd" id="2_item"]
+
+[resource]
+script = ExtResource("2_item")
+item_name = "Resortera"
+description = "Horqueta de guayabo con liga de cámara de llanta. La de los chamacos de la cancha."
+inspection_model = ExtResource("1_modelo")
+efecto = "Arma a distancia, silenciosa y débil: no despierta a los zombis. Piedras sin fin. Tecla 2 para sacarla."
+precio = 40
+arma_fuego = "resortera"

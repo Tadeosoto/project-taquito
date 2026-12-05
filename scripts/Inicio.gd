@@ -11,6 +11,7 @@ extends Node3D
 
 const MAPA := "res://scenes/map_test.tscn"
 # Donde empieza una partida nueva: Santa Mugre (scenes/mapa.tscn con PasoColonia.colonia)
+const INICIO_SUENO := "res://scenes/defensa_tinaco.tscn"
 const INICIO_PARTIDA := "res://scenes/mapa.tscn"
 const CREDITOS := "res://CREDITS.md"
 const CREADOR := preload("res://scripts/CreadorPersonaje.gd")
@@ -235,7 +236,9 @@ func _jugar_ranura(i: int) -> void:
 		_continuar()
 		return
 	Guardado.nueva()
-	_a_cargar = INICIO_PARTIDA
+	# La partida nueva empieza soñando la defensa del tinaco (JJ, 2026-12-05): al acabar despiertas en tu casa
+	_a_cargar = INICIO_SUENO
+	DefensaTinaco.sueno = true
 	_subpantalla.visible = false
 	_crear_personaje()
 
@@ -262,6 +265,7 @@ func _continuar() -> void:
 	if escena == "":
 		return
 	_a_cargar = escena
+	DefensaTinaco.sueno = escena == INICIO_SUENO
 	_jugar()
 
 
@@ -282,6 +286,7 @@ func _abrir(pantalla: Pantalla) -> void:
 
 
 func _volver() -> void:
+	DefensaTinaco.sueno = false
 	_sonar("ui_cancelar")
 	_pantalla = Pantalla.MENU
 	_menu.visible = true
@@ -312,6 +317,9 @@ func _jugar() -> void:
 	_sonar("inicio_partida")
 	# Las misiones sobreviven al cambio de escena: aqui empieza la partida
 	Misiones.reiniciar()
+	# La partida nueva ya existe al salir del creador: si cierras a medio sueño, Continuar te regresa a el
+	if DefensaTinaco.sueno:
+		Guardado.guardar_arranque(INICIO_SUENO)
 	_fundir_ambiente(-60.0, AMBIENTE_SALE)
 	ResourceLoader.load_threaded_request(_a_cargar)
 

@@ -82,6 +82,11 @@ func saltar(entero := false) -> void:
 
 
 func _process(delta: float) -> void:
+	# En el tutorial del Dia 1 no pasa el tiempo (docs/diseno-progresion.md 7): la noche cae al aceptar la guardia
+	# de la reja (MisionesMundo._ir_a_la_reja). La N sigue sirviendo para probar
+	var misiones := get_node_or_null("/root/Misiones")
+	if misiones and misiones.tutorial_aqui():
+		delta = 0.0
 	_tiempo = fmod(_tiempo + delta, dia_duracion + noche_duracion)
 	# La ultima noche no amanece hasta matar al jefe; esto tambien le gana a la N
 	if retener_noche:
@@ -98,6 +103,14 @@ func _process(delta: float) -> void:
 		else:
 			_avisado = false
 			amanecio.emit()
+
+
+# Pone el reloj en `segundos` del ciclo y aplica la luz de golpe, sin avisar nada (la cinematica del sueno,
+# DefensaTinaco._tomas_sueno, enseña el parque de dia con el ciclo apagado)
+func fijar_tiempo(segundos: float) -> void:
+	_tiempo = segundos
+	_valor = -1.0
+	_aplicar(valor())
 
 
 # `de_golpe`: ya de dia, sin aclarar poco a poco (la defensa del tinaco al romperse)

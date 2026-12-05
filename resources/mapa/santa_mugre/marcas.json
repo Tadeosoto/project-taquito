@@ -292,6 +292,27 @@
 			"rot": 1.5708
 		},
 		{
+			"nombre": "Chuy_Reja",
+			"tipo": "mision",
+			"x": -410.0,
+			"z": 457.5,
+			"rot": -1.5708
+		},
+		{
+			"nombre": "Senora_Birrias",
+			"tipo": "mision",
+			"x": -343.0,
+			"z": 423.0,
+			"rot": 0.0
+		},
+		{
+			"nombre": "Perro_Virgen",
+			"tipo": "mision",
+			"x": -343.4,
+			"z": 408.0,
+			"rot": 0.4
+		},
+		{
 			"nombre": "Guardia_poniente",
 			"tipo": "mision",
 			"x": -410.0,

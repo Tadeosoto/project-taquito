@@ -22,17 +22,19 @@ const ARCHIVOS := [
 	"res://resources/misiones/encargo.tres",
 	"res://resources/misiones/garrafones.tres",
 	"res://resources/misiones/perro.tres",
+	"res://resources/misiones/perro_birrias.tres",
 	"res://resources/misiones/cangurera.tres",
 	"res://resources/misiones/pelota.tres",
 	"res://resources/misiones/tortillas.tres",
 	"res://resources/misiones/agua_fila.tres",
 	"res://resources/misiones/chiles.tres",
+	"res://resources/misiones/machete.tres",
+	"res://resources/misiones/yonke.tres",
 	"res://resources/misiones/medicina_noche.tres",
 	"res://resources/misiones/escolta_noche.tres",
 	"res://resources/misiones/reparto_noche.tres",
 	"res://resources/misiones/antena_noche.tres",
 	"res://resources/misiones/caceria_noche.tres",
-	"res://resources/misiones/entrada_dia.tres",
 	"res://resources/misiones/defender_tinaco.tres",
 	"res://resources/misiones/cucarrata.tres",   # antes que la camioneta: Nacho la da primero (misma marca)
 	"res://resources/misiones/camioneta_noche.tres",
@@ -72,6 +74,18 @@ const DESGASTE_ENTRE := 3.0     # probabilidad de que falle = desgaste / esto...
 const FALLA_MINIMA := 0.02      # ...pero nunca menos
 const ENFRIAMIENTO := 3         # noches sin evento despues de uno (nunca dos seguidas)
 const REINTENTOS := 3           # si cae el tinaco, cuantas veces se puede volver a intentar
+# El tutorial del Dia 1 en Santa Mugre (docs/diseno-progresion.md 7): en cadena, solo se ofrece la que sigue. Acaba al
+# aceptar la guardia de la reja (cae la noche). Las opcionales se ofrecen durante el tutorial sin ser parte de la cadena
+const TUTORIAL := ["tortillas", "chiles", "encargo", "pelota", "machete", "cangurera", "yonke", "perro_birrias", "guardia_reja"]
+const TUTORIAL_OPCIONALES := ["agua_fila"]
+# Por que no se ofrece una mision (por_que_no): MisionesMundo pone la linea del dador para cada una
+const NO_ACEPTADA := "aceptada"
+const NO_HECHA := "hecha"
+const NO_PREMIO := "premio"
+const NO_HORA := "hora"
+const NO_REQUIERE := "requiere"
+const NO_TUTORIAL := "tutorial"
+const NO_OCUPADO := "ocupado"
 
 var todas: Array[MisionData] = []
 # Las del diario, en el orden en que se aceptaron (la activa incluida si es de DADOR)
@@ -134,12 +148,22 @@ var capilla_listas := 0
 var capilla_cupo := CAPILLA_CUPO
 # Pruebas (safehouse): la siguiente noche que caiga en Santa Mugre, falla seguro
 var reja_forzar := false
+# El safehouse y las pruebas: sin la cadena del tutorial (todo se ofrece desde el principio)
+var sin_tutorial := false
 var visitados := 0
 var meta_visitas := 1
 # Lo pone MisionesMundo: a donde apuntan los mapas
 var hay_objetivo := false
 var objetivo := Vector2.ZERO
 var objetivo_radio := 0.0
+# El objetivo es un dador (la guia del tutorial): los mapas parpadean esta letra en vez del rombo; "" = el rombo
+var objetivo_letra := ""
+# Las pistas de controles que ya hiciste (Pistas.gd): no vuelven. Se guarda (Guardado.CAMPANA)
+var pistas_hechas := {}
+# Lo que soltaste de una mision (MisionesMundo._soltar_caja_al_piso): sigue donde lo dejaste aunque cambies de escena.
+# {"mision": id, "escena": ruta, "colonia": PasoColonia.colonia, "pos": Vector3, "desde": ms, "cosa": bool (la cosa
+# recogida, como la pelota; si no, la carga del paso), "que": texto}. Vacio = nada tirado
+var carga_suelta := {}
 # Lo pone MisionesMundo: los dadores con inicial (MisionData.inicial) que tienen trabajo ahorita,
 # [[Vector2 xz, "C"], ...], para los mapas
 var dadores: Array = []
@@ -211,9 +235,74 @@ func ataques_de_campana() -> void:
 	Player.estocada_aerea = aprendio("estocada") or giro
 
 
+# --- Se ofrece o no (la regla unica: el "!", lo que dice el dador, la guia y los mapas salen de aqui) ---
+
 func disponible(mision: MisionData) -> bool:
-	return (ofreciendo or mision.abierto_de_noche) and not aceptada(mision) and not hecha_hoy(mision) \
-			and not ya_tienes_el_premio(mision) and requisito_cumplido(mision)
+	return por_que_no(mision) == ""
+
+
+# "" si se ofrece ahorita; si no, por que (NO_*). MisionesMundo agrega lo que depende de la escena (la reja)
+func por_que_no(mision: MisionData) -> String:
+	if aceptada(mision):
+		return NO_ACEPTADA
+	if hecha_hoy(mision):
+		return NO_HECHA
+	if ya_tienes_el_premio(mision):
+		return NO_PREMIO
+	if not requisito_cumplido(mision):
+		return NO_REQUIERE
+	if en_tutorial() and mision.id not in TUTORIAL_OPCIONALES and mision != siguiente_tutorial():
+		return NO_TUTORIAL
+	if not a_su_hora_de_oferta(mision):
+		return NO_HORA
+	# Traes una que no se puede dejar a medias (escolta, camioneta, defender, algo en brazos): no se acepta otra
+	if not se_puede_pausar():
+		return NO_OCUPADO
+	return ""
+
+
+# DIA: de dia, hasta el aviso de atardecer; NOCHE: ya de noche; SIEMPRE (o abierto_de_noche, los puntos de la mafia)
+func a_su_hora_de_oferta(mision: MisionData) -> bool:
+	if mision.abierto_de_noche or mision.hora_oferta == MisionData.HoraOferta.SIEMPRE:
+		return true
+	if mision.hora_oferta == MisionData.HoraOferta.NOCHE:
+		return es_noche
+	return ofreciendo
+
+
+# La siguiente de la cadena del tutorial que falta (null: ya se hizo toda)
+func siguiente_tutorial() -> MisionData:
+	for id: String in TUTORIAL:
+		var mision := por_id(id)
+		if mision and not _hechas_siempre.has(id):
+			return mision
+	return null
+
+
+# En el tutorial y adentro de la colonia de Blender (Santa Mugre): ahi el tiempo no pasa y no traes pistola.
+# En map_test, la defensa o la safehouse no aplica
+func tutorial_aqui() -> bool:
+	return en_tutorial() and is_inside_tree() and get_tree().get_first_node_in_group("colonia") != null
+
+
+# El Dia 1: hasta aceptar la guardia de la reja. Una partida con la reja ya abierta (de antes de la cadena) no lo tiene
+func en_tutorial() -> bool:
+	if sin_tutorial or reja_abierta() or _hechas_siempre.has(TUTORIAL[-1]):
+		return false
+	var sigue := siguiente_tutorial()
+	return sigue != null and not (sigue.id == TUTORIAL[-1] and aceptada(sigue))
+
+
+func por_id(id: String) -> MisionData:
+	for mision: MisionData in todas:
+		if mision.id == id:
+			return mision
+	return null
+
+
+# La que sigues se puede dejar en pausa para seguir otra (aceptar una nueva o escogerla en el diario o el mapa)
+func se_puede_pausar() -> bool:
+	return activa == null or not (en_lugar() or manos_ocupadas or ruta_en_curso())
 
 
 # La de antes en la cadena (MisionData.requiere) ya se cumplio
@@ -320,10 +409,14 @@ func aceptar(mision: MisionData) -> void:
 		return
 	aceptadas.append(mision)
 	_guardado[mision.id] = _nuevo_avance(mision, 0)
-	if activa == null:
-		_poner_activa(mision)
-	else:
-		cambio.emit()
+	# Lo que te prestan al aceptarla (la resortera del tiro al blanco)
+	var inventario := get_node("/root/Inventory")
+	for cosa in mision.al_aceptar:
+		if not inventario.add_item(cosa):
+			sobra.emit(cosa)
+	# La nueva pasa a ser la que sigues (como en GTA y RDR); la anterior queda en pausa con su avance
+	_guardar_activa()
+	_poner_activa(mision)
 
 
 # La que avanza (el diario, MisionesUI). Lo de la anterior se queda guardado. Falso si no se
@@ -331,7 +424,7 @@ func aceptar(mision: MisionData) -> void:
 func elegir(mision: MisionData) -> bool:
 	if mision == activa:
 		return true
-	if not aceptada(mision) or en_lugar() or manos_ocupadas or ruta_en_curso():
+	if not aceptada(mision) or not se_puede_pausar():
 		return false
 	_guardar_activa()
 	_poner_activa(mision)
@@ -350,6 +443,29 @@ func empezar_en_lugar(mision: MisionData) -> bool:
 	_guardado[mision.id] = _nuevo_avance(mision, 0)
 	_poner_activa(mision)
 	return true
+
+
+# Para Guardado: la que sigues y el avance de todas las aceptadas (id -> {"paso", "visitados", "tiempo"})
+func avances() -> Dictionary:
+	var todo := _guardado.duplicate(true)
+	if activa and aceptada(activa):
+		todo[activa.id] = avance(activa)
+	return todo
+
+
+# Al cargar una partida: las aceptadas ya estan en `aceptadas`; vuelve su avance y la que seguias (si no, la primera)
+func restaurar(seguida: String, guardados: Dictionary) -> void:
+	_guardado.clear()
+	for mision: MisionData in aceptadas:
+		var a: Dictionary = guardados.get(mision.id, {})
+		var i := clampi(int(a.get("paso", 0)), 0, mision.pasos.size() - 1)
+		_guardado[mision.id] = {"paso": i, "visitados": int(a.get("visitados", 0)),
+				"tiempo": float(a.get("tiempo", mision.pasos[i].segundos))}
+	activa = null
+	var sigue := por_id(seguida)
+	if sigue == null or not aceptada(sigue):
+		sigue = aceptadas[0] if not aceptadas.is_empty() else null
+	_poner_activa(sigue)
 
 
 # {"paso", "visitados", "tiempo"} de cualquiera de las aceptadas (el diario)
@@ -477,10 +593,66 @@ func _process(delta: float) -> void:
 		_avanzar()
 
 
+# Cuantos de `producto` te faltan para las misiones que traes (lo que pide el siguiente paso de tener o entregar de
+# cada una, menos lo que ya traes). Las tiendas te fian eso si no te alcanza: gastarte el dinero en otra cosa no
+# puede trabar una mision (JJ, 2026-12-04)
+func falta_para_misiones(producto: InventoryItemData) -> int:
+	return maxi(reservado(producto) - _unidades().count(producto), 0)
+
+
+# Cuantos de `producto` piden tus misiones aceptadas (su siguiente paso de tener o entregar): esos no se los come la Q
+# (Inventory.mejor_curacion) ni el fiado los cobra (JJ compro un Jarritos de dos y se quedo atorado, 2026-12-05)
+func reservado(producto: InventoryItemData) -> int:
+	var pide := 0
+	for mision: MisionData in aceptadas:
+		for k in range(int(avance(mision)["paso"]), mision.pasos.size()):
+			var p: PasoMision = mision.pasos[k]
+			if (p.tipo == PasoMision.Tipo.TENER_OBJETOS or p.tipo == PasoMision.Tipo.ENTREGAR) and not p.objetos.is_empty():
+				pide += p.objetos.count(producto)
+				break
+	return pide
+
+
+# Cuantos de lo que pide el paso ya traes, y cuantos pide: el "(1/2)" del texto de abajo
+func avance_objetos(p: PasoMision) -> Vector2i:
+	var hay: Array = _unidades()
+	var tienes := 0
+	for pedido in p.objetos:
+		var i := hay.find(pedido)
+		if i >= 0:
+			hay.remove_at(i)
+			tienes += 1
+	return Vector2i(tienes, p.objetos.size())
+
+
+# Lo que te falta para el paso, en palabras ("1 Jarritos"); "" si ya lo traes todo
+func texto_falta(p: PasoMision) -> String:
+	var hay: Array = _unidades()
+	var faltan := {}
+	for pedido in p.objetos:
+		var i := hay.find(pedido)
+		if i >= 0:
+			hay.remove_at(i)
+		else:
+			faltan[pedido] = int(faltan.get(pedido, 0)) + 1
+	var partes: PackedStringArray = []
+	for pedido: InventoryItemData in faltan:
+		partes.append("%d %s" % [faltan[pedido], pedido.item_name])
+	return ", ".join(partes)
+
+
+# Lo que traes, contando cada unidad: la mochila y la ropa de Equipo (los tenis del yonke se ponen solos)
+func _unidades() -> Array:
+	var hay: Array = get_node("/root/Inventory").unidades().duplicate()
+	var bonos := get_node_or_null("/root/Bonos")
+	if bonos:
+		hay.append_array(bonos.ropa_tenida)
+	return hay
+
+
 # Cuenta repetidos: pedir dos galones son dos en el inventario
 func tiene_objetos(p: PasoMision) -> bool:
-	var inventario := get_node("/root/Inventory")
-	var hay: Array = inventario.unidades()
+	var hay: Array = _unidades()
 	for pedido in p.objetos:
 		var i := hay.find(pedido)
 		if i < 0:
@@ -631,6 +803,20 @@ func _cobrar(mision: MisionData) -> int:
 	return pago
 
 
+# Se te perdio lo que cargabas (lo soltaste y no lo levantaste a tiempo, MisionesMundo): la mision se reinicia, sin
+# contarla como hecha hoy, para que el dador te la vuelva a dar desde cero (JJ, 2026-12-05)
+func reiniciar_mision(mision: MisionData, texto: String) -> void:
+	if mision == null or not aceptadas.has(mision):
+		return
+	carga_suelta = {}
+	aceptadas.erase(mision)
+	_guardado.erase(mision.id)
+	if activa == mision:
+		activa = null
+		_siguiente()
+	termino.emit(mision, false, texto)
+
+
 func fallar(texto: String) -> void:
 	if activa == null:
 		return
@@ -720,6 +906,7 @@ func reiniciar() -> void:
 	capilla_listas = 0
 	capilla_cupo = CAPILLA_CUPO
 	reja_forzar = false
+	sin_tutorial = false
 	SitiosTinaco.elegido = -1
 	_ruta_hora = false
 	sigue_de_dia = false
@@ -728,6 +915,9 @@ func reiniciar() -> void:
 	es_noche = false
 	tiempo_queda = 0.0
 	hay_objetivo = false
+	objetivo_letra = ""
+	pistas_hechas.clear()
+	carga_suelta = {}
 	dadores.clear()
 	puntos_vistos.clear()
 	_hechas.clear()

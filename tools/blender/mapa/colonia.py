@@ -224,6 +224,12 @@ def _casa_psm(col, p):
     # Choque: el cuerpo de la casa hasta la losa (la azotea se camina, como las de kit)
     alto = psm["PISO1"] + (psm["PISO2"] if pisos == 2 else 0.0)
     colision(col, p["nombre"], mx - nx * fondo / 2, mz - nz * fondo / 2, giro, (ancho, alto, fondo), p.get("y", 0.0))
+    # Con reja, el frente cerrado (reja y bardas de los lados) hasta la banqueta, a la altura de la reja: una caja
+    # (JJ, 2026-12-04: se atravesaban). Sin reja la cochera queda abierta hasta la puerta
+    reja = p.get("reja") if cochera > 0 else None
+    if reja:
+        colision(col, p["nombre"] + "_reja", mx + nx * cochera / 2, mz + nz * cochera / 2, giro,
+                 (ancho, psm["ALTOS_REJA"][reja], cochera), p.get("y", 0.0))
     return ob
 
 

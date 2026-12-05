@@ -48,9 +48,11 @@ const UNE_A := 14.0        # m: al acabarse una banqueta sigue por otra si esta 
 const ALTO_LIBRE := 0.6    # arriba de esto es una azotea o una barda
 const ALTO_PERSONA := 1.7
 const ALTO_PERRO := 0.55
+const POSE_FIJA := 0.1        # s: un clip mas corto es una pose, no se pone en bucle (poner_modelo)
 const PLATICA_A := 30.0
 const PLATICA_QUITAR := 40.0
-const MAX_PLATICAN := 6
+# Los que platican afuera de las tiendas: quitados por ahora (JJ, 2026-12-05: estorbaban junto a las tiendas). Eran 6
+const MAX_PLATICAN := 0
 const MAX_PERROS := 3
 const PLATICA_FRACCION := 0.6
 const PERRO_CADA := 3
@@ -453,9 +455,10 @@ static func poner_modelo(padre: Node3D, escena: PackedScene, alto: float) -> voi
 	if animacion and not animacion.get_animation_list().is_empty():
 		var clip: String = animacion.get_animation_list()[0]
 		var a := animacion.get_animation(clip)
-		a.loop_mode = Animation.LOOP_LINEAR
+		# Una pose fija (el perro: "Sitting" de 1 ms) en bucle temblaba (JJ, 2026-12-05): esa no se repite
+		a.loop_mode = Animation.LOOP_LINEAR if a.length >= POSE_FIJA else Animation.LOOP_NONE
 		animacion.play(clip)
-		if a.length > 0.0:
+		if a.length >= POSE_FIJA:
 			animacion.seek(randf() * a.length, true)
 	# Por clase: con retarget el esqueleto se llama GeneralSkeleton
 	var esqueletos := modelo.find_children("*", "Skeleton3D", true, false)

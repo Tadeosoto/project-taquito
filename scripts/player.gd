@@ -408,6 +408,9 @@ const ARMAS_FUEGO := {
 		"guardamanos": Vector3(-0.392, 0.025, 0.028), "retrae": 0.48, "cargador": Vector3(-0.402, 0.056, 0.028)},
 	"ametralladora": {"tamano": 0.914, "mango": Vector3(-0.273, -0.011, 0.028), "canon": Vector3(-0.730, 0.118, 0.028), "expulsion": Vector3(-0.240, 0.068, -0.013),
 		"guardamanos": Vector3(-0.437, 0.044, 0.028), "retrae": 0.56, "cargador": Vector3(-0.245, -0.046, 0.097)},
+	# La resortera: a dos manos (la izquierda en la horqueta). Medidas a ojo, falta ajustarlas en ventana (2026-12-04)
+	"resortera": {"tamano": 0.28, "mango": Vector3(0.04, 0.0, 0.0), "canon": Vector3(-0.12, 0.05, 0.0), "expulsion": Vector3.ZERO,
+		"guardamanos": Vector3(-0.09, 0.02, 0.0), "retrae": 0.4, "cargador": Vector3.ZERO},
 	"subfusil": {"tamano": 0.592, "mango": Vector3(-0.130, 0.004, 0.042), "canon": Vector3(-0.426, 0.105, 0.028), "expulsion": Vector3(-0.199, 0.119, -0.002),
 		"guardamanos": Vector3(-0.339, 0.062, 0.029), "retrae": 0.44, "cargador": Vector3(-0.240, -0.106, 0.029)},
 }
@@ -1779,9 +1782,16 @@ func soltar_carretilla() -> void:
 
 
 # Algo en las manos, enfrente: una mision (MisionesMundo.gd)
+# Con la carga: brazos ocupados (character_animation `cargando`), sin armas, sin curarte ni rodar; el clic o el
+# Espacio (lejos de alguien con quien hablar) la sueltan a tus pies: pidio_soltar_carga (JJ, 2026-12-05)
 func cargar(cosa: Node3D) -> void:
 	soltar_carga()
+	_lanzador.soltar()
+	if _pistola.activa:
+		_pistola.cambiar()
+	_soltar_combo()
 	_carga = cosa
+	_mostrar_arma()
 	frijol.add_child(cosa)
 	cosa.position = CARGA_LUGAR
 	cosa.rotation = Vector3.ZERO
@@ -1794,11 +1804,28 @@ func soltar_carga() -> void:
 		_carga.queue_free()
 		_carga = null
 	figura.set("cargando", false)
+	_mostrar_arma()
+
+
+# Suelta la carga sin borrarla y la regresa (MisionesMundo la deja a tus pies para levantarla otra vez)
+func dejar_carga() -> Node3D:
+	var cosa := _carga
+	_carga = null
+	carga_soltable = false
+	if cosa:
+		frijol.remove_child(cosa)
+	figura.set("cargando", false)
+	_mostrar_arma()
+	return cosa
+
+
+func trae_carga() -> bool:
+	return _carga != null
 
 
 # La tecla de curarse: lo que mejor llene la vida que falta (Inventory.mejor_curacion)
 func _curarse() -> void:
-	if _curando > 0.0 or sin_combate:
+	if _curando > 0.0 or sin_combate or _carga != null:
 		return
 	var inventario := get_node_or_null("/root/Inventory")
 	var salud := get_node_or_null("/root/Salud")
@@ -2133,7 +2160,7 @@ func _mostrar_arma() -> void:
 	elif _a_punos() or (_lanzador and _lanzador.activo):
 		# Con la sal o la molotov en la mano no se ve el machete
 		arma = null
-	if sin_combate or carretilla != null:
+	if sin_combate or carretilla != null or _carga != null:
 		arma = null
 	if arma == _arma_visible:
 		return
@@ -2260,10 +2287,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif carretilla != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not event.is_action("ui_cancel"):
 		# Con las manos en la carretilla: ni armas, ni rodadas, ni curarse (Espacio la suelta, en _physics_process)
 		pass
-	elif _carga != null and carga_soltable and event.is_action_pressed("attack") \
+	elif _carga != null and event.is_action_pressed("attack") \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_physics_processing():
-		# La caja de la mafia: el primer clic la deja a tus pies para pelear (Espacio la levanta)
+		# Con algo en brazos el primer clic lo deja a tus pies para pelear (Espacio lo levanta)
 		pidio_soltar_carga.emit()
+	elif _carga != null and (event.is_action_pressed("cambiar_arma") or event.is_action_pressed("curarse") \
+			or event.is_action_pressed("rodar") or _tecla_arma(event) >= 0):
+		# Las manos ocupadas: ni armas, ni comer, ni rodar (JJ, 2026-12-05)
+		pass
 	elif event.is_action_pressed("cambiar_arma") and is_physics_processing() and not sin_combate:
 		_lanzador.soltar()
 		_pistola.cambiar()
@@ -2279,10 +2310,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# a que aprietes una (abajo). B del gamepad rueda de una vez, hacia el stick o para atras
 		if event is InputEventJoypadButton or _teclas_mover().length_squared() > 0.01:
 			_pedir_accion("rodar")
-	elif _es_direccion(event) and Input.is_action_pressed("rodar") and is_physics_processing():
+	elif _es_direccion(event) and Input.is_action_pressed("rodar") and is_physics_processing() and _carga == null:
 		# Alt sostenido: cada direccion que aprietes es una rodada para alla
 		_pedir_accion("rodar")
-	elif _doble_toque(event) and is_physics_processing():
+	elif _doble_toque(event) and is_physics_processing() and _carga == null:
 		# La misma tecla de direccion dos veces seguidas: rodada para alla
 		_pedir_accion("rodar")
 	elif event.is_action_pressed("curarse") and is_physics_processing() and _rodada_t < 0.0:
@@ -2848,6 +2879,9 @@ func _physics_process(delta: float) -> void:
 			carretilla.soltar()
 		elif cercano != null:
 			cercano.interact()
+		elif _carga != null:
+			# Con carga no se brinca: Espacio la suelta (lejos de alguien: a el se le entrega hablandole)
+			pidio_soltar_carga.emit()
 		else:
 			_pedir_accion("brinco")
 	_probar_buffer(delta)

@@ -26,3 +26,4 @@ despedida = "Hoy ya aguantó uno. Mañana hay otro tinaco."
 pasos = Array[ExtResource("2_paso")]([SubResource("paso_defender")])
 pesos = 150
 premios = Array[ExtResource("4_item")]([ExtResource("3_galon")])
+hora_oferta = 1

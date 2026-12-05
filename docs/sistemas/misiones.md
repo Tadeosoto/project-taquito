@@ -13,7 +13,13 @@ How the mission system works in code. Read it before changing `Misiones`, `Misio
 - **Across scenes:** the state survives scene changes. Only `Inicio` and the safehouse call `reiniciar()`.
 - **The journal UI:** `MisionesUI.gd` (inventory tab, J). Enter makes a mission the active one (`Misiones.elegir`) and opens the paper map on its pointer. It's refused during a LUGAR mission or while `manos_ocupadas` (carrying the dog).
 - **Carried things and hour hints:** a step's `carga` is only carried during its hour. Accepting one whose first step is at another hour shows the protagonist's thought on screen (`Supervivencia.avisar`), not a giver line.
-- **Giver initials on maps:** important givers have `MisionData.inicial`. While they offer work, `MisionesMundo` lists them in `Misiones.dadores`, and `MapaUI`/`MapMinimapa` draw the initial in a white circle. Only `medicina_noche` has one ("M"), as a test.
+- **Giver marks on maps:** while a giver offers work, `MisionesMundo` lists it in `Misiones.dadores`: principal missions (`MisionData.principal`: the tutorial and the story) with their giver's `inicial`, the rest (encargos) with "!"; `MapaUI`/`MapMinimapa` draw it in a circle (docs/diseno-progresion.md §5).
+- **The single offer rule (2026-12-04):** `Misiones.por_que_no(mision)` returns "" when the mission is offered, or why not (`NO_ACEPTADA`, `NO_HECHA`, `NO_PREMIO`, `NO_REQUIERE`, `NO_TUTORIAL`, `NO_HORA`, `NO_OCUPADO`); `disponible` is `por_que_no == ""`. `MisionesMundo._por_que_no` adds the scene's own reason (`NO_REJA`: in Santa Mugre, what leaves through the gate before it opens). **The "!", the giver's line (`_linea_de_no`), the guide and the map marks all come from `_por_que_no`**: never check offers anywhere else. Comprobación `misiones` checks "!" ⇔ offered for every giver, day and night, in and after the tutorial.
+- **Offer hour:** `MisionData.hora_oferta` (`DIA` until the dusk warning, `NOCHE`, `SIEMPRE`; `abierto_de_noche` counts as `SIEMPRE`), apart from each step's `cuando`. Givers that offer at night stay at night. `defender_tinaco` is `NOCHE`.
+- **The Day 1 tutorial chain:** `Misiones.TUTORIAL` (tortillas, chiles, encargo, pelota, cangurera, guardia_reja; all `una_vez`): while `en_tutorial()` only `siguiente_tutorial()` and `TUTORIAL_OPCIONALES` (agua_fila) are offered. It ends on accepting the guardia de la reja, or with the gate already open (old saves). `sin_tutorial` turns it off (the safehouse).
+- **Several accepted (2026-12-04, RDR-style):** accepting one makes it the one you follow (`activa`); the previous one waits with its progress in `_guardado`. `se_puede_pausar()` is false during a LUGAR mission, with something in your arms or a route step in progress (escort, carga, defender, camioneta): then nothing else is offered (`NO_OCUPADO`) and `elegir` refuses. What a step needs in the world (the ball, the dog) is spawned by `MisionesMundo._cambio` for the followed mission.
+- **Save:** `Guardado` stores `seguida` and `avances()` (each accepted mission's step, visits and time); loading calls `Misiones.restaurar`, which follows the same mission again (before, none was followed after Continuar).
+- **Fiado:** shops give you for free what your accepted missions still need when you can't afford it (`Misiones.falta_para_misiones`, `Interior` comprar: "pa'l encargo"), so spending your money elsewhere never blocks a mission (JJ, 2026-12-04).
 
 ## What's in the world (`MisionesMundo`)
 
@@ -21,6 +27,7 @@ How the mission system works in code. Read it before changing `Misiones`, `Misio
 
 - givers: `npc.tscn` using `al_hablar`, a callable returning the line for each press;
 - the objective arrow and the objective line;
+- **the Day 1 tutorial guide** (JJ, 2026-12-04): with no active mission, in Santa Mugre and while offers are open, `_guiar_al_tutorial` points the arrow and the minimap at the giver of the first `TUTORIAL` mission (tortillas, chiles, encargo, cangurera, pelota, agua_fila) that is still `disponible`, and the bottom line says "Te buscan: <mission name>". Inside your house the street arrow is hidden. It's re-checked in `_cambio` and `_actualizar_signos` (accept, pay, dawn, dusk). While the tutorial missions are still once per day (`una_vez = false`), it points at tortillas again on the next day;
 - delivery spots;
 - the dog (`CosaMision.gd`);
 - the minimap and paper-map targets.
@@ -34,8 +41,8 @@ A new `lugar` keyword or step type needs code in `MisionesMundo`.
 
 **House deliveries** (`lugar = "casas"`, P4): random house fronts 18-120 m from the giver (`_lugares_de_casas`).
 - Never a house inside a fortress, nor one outside whose front faces the wall (`MuroColonia.adentro`).
-- For the water delivery (`LLEVAR_CARGA` to `casas`), accepted inside a Blender colony: the arrow points to the nearest exit, and the houses are picked outside near that gate.
-- In Santa Mugre, like "Al médico", it isn't offered until the gate is open.
+- For every house delivery (`LLEVAR_CARGA` or `VISITAR` to `casas`: the water, `garrafones`, `medicina_noche`; `_reparto_afuera`), accepted inside a Blender colony: the arrow points to the nearest exit, and the houses are picked outside near that gate.
+- In Santa Mugre, like "Al médico", it isn't offered until the gate is open, and its giver shows no "!" (`_espera_la_reja`; 2026-12-04: `garrafones` marked nothing inside the colony).
 
 ## Route steps (S2a)
 
@@ -130,3 +137,27 @@ Both are one-hour steps:
 
 - **`lugar = "giro_afuera:<giro>"`** (2026-11-24, F3, `filtro_capilla`): like `giro:<giro>`, but only stores outside every fortress wall (`MuroColonia.adentro`). Inside a walled colony there is none, so `ENTRAR_A` points the arrow to the nearest exit (`_salida_cercana`) and places the store once you are on the big map. `MisionesMundo._tienda(lugar, afuera)`.
 - **The chapel** (F3): `Misiones.capilla_dejadas` / `capilla_listas` / `capilla_cupo` (saved through `Guardado.CAMPANA`). `amanecer()` turns the containers left into ready water; `_cobrar` raises the cupo by `CAPILLA_FILTRO` when `filtro_capilla` is completed. The exchange itself is Padre Chuy's `al_hablar` in `scripts/interiores/Templo.gd`.
+
+### Day 1 additions (2026-12-04)
+
+- `MisionData.quien` (who gives it, for the "<quien> te busca." notice when the previous tutorial mission ends) and `MisionData.al_aceptar` (items handed over on accepting; the resortera of `tiro_al_blanco`).
+- RECOGER steps can use colony pieces: `lugar` "latas:<marca>", "costales:<marca>" or "chatarra:<marca>" (`MisionesMundo._poner_piezas_colonia`, pieces placed on free floor visible from the mark). Cans and bags are `BlancoTutorial`; scrap piles are `CosaMision`s that give `CHATARRA_DA` tiliches.
+- `Misiones.tutorial_aqui()`: tutorial and inside a Blender colony. While true, `Ciclo` doesn't advance, the bed refuses, and `Pistola.armas()` leaves out the pistol.
+- A marker shared by several missions (the profe: pelota, then tiro_al_blanco) switches to the next one when one is done (`MisionesMundo._rotar_marcas`).
+- `Taller.costo` is 0 for a piece an accepted mission still needs (`Misiones.falta_para_misiones`), and missions count worn clothes (`Misiones._unidades`).
+- Full design and status: `docs/diseno-progresion.md` §9.1. Test: `dia1`.
+
+### Carrying (2026-12-05)
+
+- With anything in your arms (`Player.cargar`): the arms hold it on top of any leg animation (`character_animation` node `brazos_carga`, Walk_Carry from the waist up; sprinting uses the Sprint legs), no weapons, no healing (Q or the bag's Utilizar), no rolling, and the weapon in hand is hidden.
+- Space (when nobody to talk to is near; you deliver by talking) or the attack click drops it at your feet (`pidio_soltar_carga` -> `MisionesMundo._soltar_caja_al_piso`), for every carry: the step's `carga` or the thing a RECOGER step picked up. Dropped, it has the light beam and a minimap dot, and Space picks it up again without counting the step twice. Nothing counts as delivered while it's on the floor.
+- `Misiones.carga_suelta` remembers it across scenes (scene, colony, spot, time). After `CARGA_PIERDE` s on the floor the mission resets (`Misiones.reiniciar_mision`: not marked done today, so the giver offers it again from zero).
+- Carrying the picked-up thing (an ENTREGAR right after a RECOGER) survives a scene change: `_restaurar_carga` rebuilds it in your arms.
+
+### The new start (2026-12-05)
+
+- **Dream first:** a new game starts in `defensa_tinaco.tscn` with `DefensaTinaco.sueno` (`Inicio._jugar_ranura`), then wakes in Santa Mugre. The detail is in `scripts/defensa/CLAUDE.md`.
+- **Day 1 chain:** `Misiones.TUTORIAL` is now tortillas, chiles, encargo, pelota, machete, cangurera, yonke, perro_birrias and guardia_reja.
+- **perro_birrias:** a one-time copy of the daily `perro`. The daily one never counts as done, so it would block the chain. While it is active, `_lugar_perro` uses `marca:Perro_Virgen` beside the Virgen's tinaco. The giver is `marca:Senora_Birrias`, facing the plaza. `tiro_al_blanco` is deleted, and the slingshot is sold at the ferretería.
+- **El machete** is TENER the machete, then back to the guard; there are no punching bags. The `latas:`/`costales:` piece types and `BlancoTutorial` stay in `MisionesMundo`, unused for now.
+- **guardia_reja:** the padre Chuy introduces himself. His `oferta` is split into several DialogueBox boxes by blank lines ("\n\n", `npc.gd`). He offers it from the west gate (`marca:Chuy_Reja`); `Chuy_Atrio` stays for `filtro_capilla`.

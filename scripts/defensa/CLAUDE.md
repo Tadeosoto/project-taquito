@@ -2,6 +2,22 @@
 
 The "Vela del tinaco" mission (`docs/misiones.md` §0) as a standalone scene: `DefensaTinaco.duracion_noche` (210 s, 3:30; `-- --noche=<s>` overrides it), in one of three base modes (`DefensaTinaco.modo`, `-- --modo=facil|medio|dificil`, default `medio`; see Hordes) from 22:00 to 6:00 at Parque Jardín Imperial (Parques del Mosco, `DefensaTinaco.CENTRO` (163, -515)) on the real map. **From the game (M1) it happens at one of the five tinacos of `SitiosTinaco.SITIOS` instead** (see the end of this file); `CENTRO` is the test scene's park.
 
+**The dream (2026-12-05, JJ): the new game starts here.**
+- **Entry:** `Inicio._jugar_ranura` sets `static var sueno`. `PasoJefe.desde_juego` clears it, and so does `Inicio._volver`.
+- **Before the night:** `_intro_sueno` runs the park text, a `Cinematica` (`scripts/Cinematica.gd`) built from `GUION_SUENO`. The `_tomas_sueno` shots are two by day (`Ciclo.fijar_tiempo`), then the street at night, the tinaco, you, a speaker (`DecoracionDefensa.bocinas`) and a pickup (`camionetas()`).
+- **Night setup** (`_aplicar_sueno`): the mode is `facil` at normal length, and Pruebas stays out (no godmode, Mejoras or Registro).
+  - The inventory holds only the machete (equipped) and a taco, with `Inventory.curas_infinitas` on.
+  - Specials are off and the `InventoryUI` is disabled.
+  - You start with the pistol (`cambiar_arma(1)`), and `PistasSueno` gives the control hints.
+- **End:** `_cerrar_noche` calls `_despertar` whether you won, the tinaco broke or you fainted. It fades to black and runs `terminar_sueno()`:
+  - resets Inventory, Salud and Misiones;
+  - marks the Day 1 hints mover/curarse/atacar as done;
+  - sets `Guardado.despertar_en_casa` and `intro_fortaleza`;
+  - loads `mapa.tscn`. There, `Colonia._despertar_en` plays `GUION_FORTALEZA` before `CasaPropia.despertar`.
+- **Save:** `Inicio._jugar` saves the slot pointing at the dream (`Guardado.guardar_arranque`), so Continuar returns to it. `terminar_sueno` saves it pointing at Santa Mugre, in your house.
+- **Skip:** `terminar_sueno` writes `user://arranque.cfg`, shared by all slots. When it exists (`ya_desperto()`), the dream shows "Esc dos veces: saltar el sueño" and two Esc within `SALTA_SUENO_MS` close the night. In the dream, C and G do nothing.
+- **Test:** `tools/comprobaciones/sueno.gd`.
+
 **Two test modes (2026-11), one shared defence.** The same scene, zombie/Hordas/items/estética code, is used by both:
 
 - **Godmode (mechanics):** launching `defensa_tinaco.tscn` directly (no `Pruebas` mode) starts `Pruebas.Modo.GODMODE`: `Mejoras.maximo(Cat.MOVIMIENTOS)` (only the sword moves: charged slash, spin, estela; no stats or buffs, JJ 2026-11-16), `Inventory.infinito` with every product but the plain machete equipped (`Inventory.equipada`; otherwise you fought with the highest-damage item, the Mojiganga femur, and one-shot everything), one night, `Otra vez / Cambiar personaje / Salir`. No economy. The tazo skills (`Tazos`) stay at zero unless you add `-- --habilidades` (`Tazos.todas_al_maximo`); `-- --estela` turns the trail on from the start.

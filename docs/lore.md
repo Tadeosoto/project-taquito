@@ -82,7 +82,7 @@ El reparto —quién es quién, qué quiere y qué esconde— está en [`docs/pe
 
 ## 1. Cómo se cuenta
 
-✅ **El sandbox se sostiene solo.** El juego es un survival de día y noche que se puede jugar sin saber nada de esta historia: juntas pesos y agua, compras, te preparas, aguantas la noche. **El lore no bloquea nada**: no hay cinemáticas obligatorias, no hay "misión principal" que frene al jugador, no hay pantalla de texto al empezar. Saber la historia cambia **precios, diálogos, opciones y misiones**; no cambia el hecho de que tienes que comer mañana.
+✅ **El sandbox se sostiene solo.** El juego es un survival de día y noche que se puede jugar sin saber nada de esta historia: juntas pesos y agua, compras, te preparas, aguantas la noche. **El lore no bloquea nada**: no hay cinemáticas obligatorias, no hay "misión principal" que frene al jugador. ✅ (JJ, 2026-12-05) La única excepción es la **partida nueva**: dos textos cortos sobre la escena, que se saltan con Esc (ver abajo, "El arranque"). Saber la historia cambia **precios, diálogos, opciones y misiones**; no cambia el hecho de que tienes que comer mañana.
 
 Es la forma en que lo hacen muchos RPG: el mundo te cuenta lo que pasó mientras tú andas haciendo tu vida.
 
@@ -113,6 +113,14 @@ Es la forma en que lo hacen muchos RPG: el mundo te cuenta lo que pasó mientras
 ### Lo que no se hace
 
 - ❌ Cinemáticas obligatorias (si hay, son cortas y se pueden saltar).
+
+### El arranque (✅ JJ, 2026-12-05)
+
+La partida nueva empieza con un **sueño**: la defensa de un tinaco en un parque, que es el tutorial de combate. Antes, un texto sobre el parque (`DefensaTinaco.GUION_SUENO`); al acabar la noche, ganes o pierdas, despiertas en tu casa con otro texto sobre Santa Mugre (`Colonia.GUION_FORTALEZA`). Solo usan la capa 1: de noche salen zombis y el agua limpia es cara.
+
+> **Guion 1, el parque.** Guadalajara, 2033. / De día, la ciudad jala como siempre: camiones llenos, tianguis, tacos, la novela de las nueve. / De noche, la calle se llena de cricosos, agresivos como su ptm. / Los jala el ruido y el agua limpia, que es cara. Repartirla es ilegal, así que se hace de noche, donde no hay ley. / Tú creciste sin padres, de casa prestada en casa prestada, a puro vergazo. En cualquier otra ciudad eso no sirve de nada. En esta, sí. / Ahora trabajas de noche para la compañía de agua de Chava. Pones bocinas y un tinaco lleno en un parque; los cricosos llegan en bola, y ahí los matas. / Mientras tanto, las camionetas reparten el agua por las casas de fuera. / Esta noche te toca el parque.
+
+> **Guion 2, la fortaleza.** Todo fue un sueño. / Para no amanecer comidos, los barrios se encerraron: bardas, rejas y alguien que las cuide de noche. / Adentro no entran los cuicos. Y de noche, tampoco los demonios, como les dicen aquí. / Tú vives en Parques de Santa Mugre, la fortaleza de la Virgen del Tinaco. / Antes de salir a los vergazos, tienes otras chambitas.
 - ❌ Diálogos que explican lo que el jugador ya vio.
 - ❌ Misiones que digan "ve a hablar con X para continuar la historia".
 - ❌ Que el sandbox dependa de que el jugador sepa quién es GelA.
@@ -374,6 +382,9 @@ El barrio los clasifica por tamaño y maña:
 | Nombre de la calle | Quién es | Qué hace |
 |---|---|---|
 | **El flaco** (el común) | El de siempre | Camina en grupitos, muerde y araña |
+
+✅ **Cómo les dice cada quien** (JJ, 2026-12-05): en la calle y en **La Gotera**, **cricosos**; en **Santa Mugre**, **los demonios** (los fieles creen que los de afuera andan poseídos). La gente de Santa Mugre y el padre Chuy dicen "demonios"; el narrador del arranque, "cricosos".
+
 | **El corredor** | El rápido | Corre, no aguanta; aparece tarde |
 | **El hinchado** | El grandote | Empuja, aguanta y atrae a otros; se le va encima a lo que se mueva |
 | **El cargador** | El que cargaba garrafones de día | Trae garrafones vacíos; pega con ellos; es el que más miedo da, porque era tu amigo |
@@ -407,6 +418,8 @@ Carne y agua. **Carne** porque son caníbales; **agua sin Serenol** porque el cu
 **Lo que pasa en realidad.** ✅ El **padre Chuy** la limpia. Cada madrugada, con un filtro **Puri-GelA robado** que escondió debajo del altar y con las manos agrietadas de meterlas en cloro, pasa el agua que la gente deja y la devuelve limpia al amanecer. Lleva dos años así.
 
 ### El padre Chuy
+
+✅ (JJ, 2026-12-05) **Es el jefe de la fortaleza**: la gente de Santa Mugre es bien persinada y lo escogió para llevarla; él mantiene el orden adentro. El tinaco de la plaza tiene marcada a la Virgen por una **mancha de humedad** que la gente vio como milagro (no algo reciente). El jugador lo conoce en la reja poniente, donde ofrece la guardia (`marca:Chuy_Reja`); después regresa al atrio. Antes, en la misión del Birrias, ya viste el tinaco sin que nadie te lo explicara: el perro se echa junto a la mancha.
 
 Cincuenta y tantos, del barrio, flaco, con una camisa que fue blanca. No es un santo ni un charlatán: es un cura que vio a su gente enfermar y encontró la única forma que tenía de ayudar. No dice que hace milagros; deja que la gente lo crea, porque la fe sostiene más que la verdad.
 

@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MisionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/MisionData.gd" id="1_mision"]
+[ext_resource type="Script" path="res://scripts/PasoMision.gd" id="2_paso"]
+[ext_resource type="Script" path="res://scripts/InventoryItemData.gd" id="3_item"]
+[ext_resource type="Resource" path="res://resources/equipo/tenis_tianguis.tres" id="4_tenis"]
+
+[sub_resource type="Resource" id="paso_chatarra"]
+script = ExtResource("2_paso")
+tipo = 3
+texto = "Junta 3 montones de fierro viejo (B: tus tiliches)"
+lugar = "chatarra:Yonke"
+cuantos = 3
+
+[sub_resource type="Resource" id="paso_tenis"]
+script = ExtResource("2_paso")
+tipo = 0
+texto = "Haz tus tenis del tianguis con La Chava, adentro del yonke"
+objetos = Array[ExtResource("3_item")]([ExtResource("4_tenis")])
+lugar = "giro:yonke"
+
+[sub_resource type="Resource" id="paso_regresar"]
+script = ExtResource("2_paso")
+tipo = 1
+texto = "Enséñale los tenis a La Chava"
+
+[resource]
+script = ExtResource("1_mision")
+id = "yonke"
+nombre = "El yonke de La Chava"
+modelo = "mujer_04"
+oferta = "Todo lo que tiran los zombis sirve, mijo: fierro, trapo, hule y amuletos. Tráeme tres montones de fierro viejo y te enseño a hacerte algo."
+aceptada = "Con la cangurera guardas los tiliches: suelto, bueno o fino. Tres de un nivel te los cambio por uno del siguiente."
+recuerda = "Los montones están por aquí cerquita. Luego entras al yonke y te hago tus tenis."
+gracias = "Esos tenis, con material bueno, se vuelven botas de obra. Y así todo: cada pieza se hace de la anterior. Eso son las mejoras."
+despedida = "Cuando tengas tiliches buenos, aquí ando."
+pasos = Array[ExtResource("2_paso")]([SubResource("paso_chatarra"), SubResource("paso_tenis"), SubResource("paso_regresar")])
+pesos = 0
+donde = "marca:Yonke"
+una_vez = true
+principal = true
+inicial = "Y"
+quien = "La Chava del yonke"

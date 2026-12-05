@@ -8,6 +8,8 @@ const RADIO := 2.2
 var al_recoger := Callable()
 # Lo que dice el aviso: "Espacio: levantar <que>"
 var que := "al perro"
+# En el minimapa, si esta en el grupo "marca_minimapa" (lo que soltaste de una mision, MisionesMundo)
+var marca_color := Color(1.0, 0.75, 0.2)
 
 var _player_inside := false
 var _aviso: Label3D

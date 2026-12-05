@@ -28,7 +28,7 @@ const MAPA := "res://scenes/map_test.tscn"
 # ataques, los jefes), la guardia de la reja, la antena, el Decreto 47, el desgaste de la reja...
 const CAMPANA := ["_hechas_siempre", "puntos_vistos", "guardias_reja", "reja_guardia", "antena_instalada",
 	"bodega_gela_abierta", "palacio_abierto", "decreto_47", "reja_desgaste", "reja_enfriamiento", "tinaco_perdido",
-	"pagos_especiales", "capilla_dejadas", "capilla_listas", "capilla_cupo"]
+	"pagos_especiales", "capilla_dejadas", "capilla_listas", "capilla_cupo", "pistas_hechas"]
 
 var _llegada := Transform3D()
 var _hay_llegada := false
@@ -39,6 +39,8 @@ var _desde_guardado := 0.0
 ## Al entrar a la colonia, meterte a tu casa (CasaPropia.despertar): partida nueva, desmayo, o
 ## guardaste estando adentro. Colonia lo lee y lo apaga
 var despertar_en_casa := false
+# Despiertas del sueno de la partida nueva (DefensaTinaco.terminar_sueno): Colonia corre antes el texto de la fortaleza
+var intro_fortaleza := false
 # Los autoloads que guardan su propio archivo en el slot: se recargan al cambiar de slot o al borrarlo
 const DEL_SLOT := {"Personaje": "cargar", "Libreta": "recargar", "Taller": "recargar", "Tiliches": "recargar_vitrina"}
 # Las escenas de juego: solo en estas se guarda solo (el safehouse y las pruebas no pisan la
@@ -90,6 +92,7 @@ func nueva() -> void:
 	jugado = 0.0
 	despertar_en_casa = true
 	PasoColonia.colonia = "santa_mugre"
+	intro_fortaleza = false
 	PasoColonia.lado = ""
 	PasoColonia.fraccion_del_dia = -1.0
 	_recargar_del_slot()
@@ -151,6 +154,23 @@ func guardar(forzar := false) -> bool:
 	return true
 
 
+# El arranque de la partida nueva (JJ, 2026-12-05), que pasa en escenas sin Partida donde guardar() no hace nada:
+# al salir del creador se guarda que vas al sueno (la defensa del tinaco: Continuar te regresa ahi, sin volver a pedir
+# el personaje), y al despertar (DefensaTinaco.terminar_sueno), que amaneces en tu casa de Santa Mugre
+func guardar_arranque(escena: String, en_casa := false) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("partida", "en_casa", en_casa)
+	cfg.set_value("partida", "colonia", PasoColonia.colonia if escena == PasoColonia.MAPA_COLONIA else "")
+	cfg.set_value("partida", "jugado", jugado)
+	cfg.set_value("partida", "version", VERSION)
+	cfg.set_value("partida", "escena", escena)
+	cfg.set_value("partida", "donde", Transform3D())
+	cfg.set_value("partida", "hora", -1.0)
+	_guardar_autoloads(cfg)
+	if cfg.save(archivo()) != OK:
+		push_warning("Guardado: no pude escribir %s" % archivo())
+
+
 func _guardar_autoloads(cfg: ConfigFile) -> void:
 	var inv := get_node("/root/Inventory")
 	cfg.set_value("inventario", "items", rutas(inv.items))
@@ -191,10 +211,13 @@ func _guardar_autoloads(cfg: ConfigFile) -> void:
 	cfg.set_value("fichas", "vip", fichas.vip)
 	cfg.set_value("fichas", "desaguadora", fichas.desaguadora)
 	get_node("/root/Noches").guardar_en(cfg)
-	# La campana (Misiones de Juanjo): lo que ya se hizo para siempre y lo que cambio en el mundo. La
-	# activa se suelta (reiniciar); las aceptadas del diario si se quedan
+	# La campana (Misiones de Juanjo): lo que ya se hizo para siempre y lo que cambio en el mundo, las aceptadas del
+	# diario con su avance y la que seguias (2026-12-04: antes se soltaba y al cargar no seguias ninguna)
 	var misiones := get_node("/root/Misiones")
 	cfg.set_value("misiones", "aceptadas", misiones.aceptadas.map(func(m) -> String: return m.id))
+	var seguida: MisionData = misiones.activa
+	cfg.set_value("misiones", "seguida", seguida.id if seguida and misiones.aceptada(seguida) else "")
+	cfg.set_value("misiones", "avances", misiones.avances())
 	for campo: String in CAMPANA:
 		cfg.set_value("misiones", campo, misiones.get(campo))
 	cfg.set_value("misiones", "jefes_vencidos", PasoJefe.vencidos.keys())
@@ -331,7 +354,7 @@ func _cargar_autoloads(cfg: ConfigFile) -> void:
 	PasoJefe.vencidos.clear()
 	for jefe in cfg.get_value("misiones", "jefes_vencidos", []):
 		PasoJefe.vencidos[String(jefe)] = true
-	misiones.cambio.emit()
+	misiones.restaurar(String(cfg.get_value("misiones", "seguida", "")), cfg.get_value("misiones", "avances", {}))
 
 
 # --- Objetos <-> rutas ---

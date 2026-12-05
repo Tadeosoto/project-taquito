@@ -85,8 +85,33 @@ const TEXTO_NO_TE_CONOZCO := "¿Y tú quién eres? Aquí no se vende nada, compa
 # La cadena de la mafia pide la cucarrata muerta (el checkpoint de Santa Mugre a La Gotera, JJ)
 const TEXTO_JEFE_ANTES := "Don Nemesio no le da trabajo a cualquiera. Dicen que anda una cosa allá afuera, de noche: tú mátala y hablamos."
 const TEXTO_FALTA_CAJA := "Sin la caja no hay entrega. Ve por ella."
+const PERRO_TUTORIAL := "perro_birrias"
+const PERRO_TUTORIAL_MARCA := "marca:Perro_Virgen"
+const TEXTO_FALTA_COSA := "¿Y lo que traías? Lo dejaste tirado. Ve por ello."
+const TEXTO_SE_PIERDE := "Dejaste %s tirado: levántalo (Espacio) o se pierde en %d s"
+const TEXTO_SE_PERDIO := "Se perdió %s. La misión empieza de nuevo: vuelve con %s."
+const CARGA_PIERDE := 90.0    # s para levantar lo que soltaste antes de que la mision se reinicie
 const TEXTO_PUNTO_REJA := "Tengo trabajo, pero es allá afuera y la reja sigue cerrada. Cuando te dejen salir, regresas."
 const PUNTOS_MAPA := "res://resources/map/puntos_mapa.json"
+# Las piezas del tutorial en la colonia (_poner_piezas_colonia)
+const DIRECCIONES := 8
+const LATAS_DISTANCIA := 7.0
+const LATAS_ENTRE := 1.0
+const COSTALES := 2
+const COSTALES_DISTANCIA := 3.5
+const CHATARRA_DISTANCIA := 12.0
+const CHATARRA_DA := [{"liga": 2, "lata": 1}, {"liga": 2, "hilacha": 1}, {"hilacha": 1, "lata": 1}]
+# El tutorial del Dia 1 (Misiones.TUTORIAL): sin mision activa, la flecha y el minimapa te llevan al que da la que
+# sigue (JJ, 2026-12-04: al empezar el juego te guia directo a la primera mision)
+const TEXTO_GUIA := "Te buscan: %s"
+const TEXTO_TE_BUSCA := "%s te busca."
+const TEXTO_TE_FALTA := "Te falta: %s."
+const TEXTO_TIENDA := "La flecha te lleva a: %s"
+const LISTA_TUTORIAL := "Tu primer día"
+const TEXTO_TUTORIAL := "Ahorita no tengo nada para ti, mijo. ¿Ya hiciste lo de «%s»?"
+const TEXTO_NADA := "Ahorita no tengo nada para ti."
+const TEXTO_DE_NOCHE := "Esto es de noche. Vuelve cuando oscurezca."
+const NO_REJA := "reja"
 
 @export_file("*.json") var puntos_path := "res://resources/map/puntos_mapa.json"
 @export_file("*.json") var casas_path := "res://resources/map/casas_mapa.json"
@@ -113,6 +138,9 @@ var _supervivencia: Node
 # Cuando se armo esta escena (ms): el `anochecio` de su primer cuadro no es que caiga la noche (evento de la reja)
 var _listo_en := 0
 var _flecha: Node3D
+var _guia: Dictionary = {}   # el dador del tutorial al que apunta la flecha sin mision activa (vacio: ninguno)
+var _lista_hud: Label
+var _tienda_nombre := ""   # la tienda a la que apunta el paso de comprar (_tienda), para el texto de abajo
 var _puntos: Array[Area3D] = []
 var _perro: Node3D
 var _perro_lugar := Vector3.ZERO
@@ -396,7 +424,12 @@ func _nuevo_dador(mision: MisionData, lugar: Vector3, hacia: Vector3, marca: Var
 	add_child(npc)
 	npc.global_position = lugar
 	npc.rotation.y = atan2(hacia.x, hacia.z) if marca == null else (marca as Transform3D).basis.get_euler().y
-	Gente.poner_modelo(npc, load("res://models/personajes/%s/%s.scn" % [mision.modelo, mision.modelo]), ALTO_PERSONA)
+	# Los civiles del pack (hombre_*, mujer_*) con el Idle de Quaternius, como los vendedores: los modelos PSX viejos con su
+	# primer clip quedaban con los pies enterrados y temblando (JJ, 2026-12-05). Los demas, como antes
+	if Civiles.MODELOS.has(mision.modelo):
+		Civiles.poner(npc, mision.modelo)
+	else:
+		Gente.poner_modelo(npc, load("res://models/personajes/%s/%s.scn" % [mision.modelo, mision.modelo]), ALTO_PERSONA)
 	var signo := Label3D.new()
 	signo.text = "!"
 	signo.font_size = 96
@@ -443,32 +476,27 @@ func _hablar(i: int) -> String:
 	var v: Dictionary = vecinos[i]
 	var mision: MisionData = v["mision"]
 	if Misiones.activa == mision:
+		# Lo que se trae en brazos se entrega en brazos: tirado no cuenta
+		if is_instance_valid(_caja_suelo) or not Misiones.carga_suelta.is_empty():
+			return TEXTO_FALTA_COSA
 		if Misiones.paso().tipo == PasoMision.Tipo.ENTREGAR and Misiones.entregar():
 			return ("%s %s" % [mision.gracias, Personaje.linea("paga")]).strip_edges()
+		# Le dice que le falta (JJ llevaba un Jarritos de dos y no supo por que no se lo recibia)
+		var falta := Misiones.texto_falta(Misiones.paso())
+		if falta != "":
+			return "%s %s" % [mision.recuerda, TEXTO_TE_FALTA % falta]
 		return mision.recuerda
-	if Misiones.aceptada(mision):
-		return mision.recuerda
-	if Misiones.hecha_hoy(mision) or Misiones.ya_tienes_el_premio(mision):
-		return mision.despedida
-	if not Misiones.ofreciendo and not mision.abierto_de_noche:
-		return TEXTO_TARDE
-	# La cadena de la mafia: sin la entrega de antes, este puntero no te conoce
-	if not Misiones.requisito_cumplido(mision):
-		return TEXTO_JEFE_ANTES if mision.requiere.begins_with(Misiones.JEFE) else TEXTO_NO_TE_CONOZCO
-	# El Punto de Santa Mugre manda la caja afuera: hasta que se abra la reja (la guardia del padre Chuy) no la da
-	if _entrega_afuera_de_la_colonia(mision) and not Misiones.reja_abierta():
-		return TEXTO_PUNTO_REJA
+	# La regla unica (_por_que_no): si no se ofrece, el dador dice por que; es la misma que pone o quita el "!"
+	var no := _por_que_no(mision)
+	if no != "":
+		v["visto"] = false
+		return _linea_de_no(mision, no)
 	# El jefe de la mision ya cayo antes de que te la dieran: gracias y la paga completa (JJ)
 	var jefe := _jefe_de(mision)
 	if jefe != "" and Misiones.jefe_muerto(jefe):
 		Misiones.pagar_sin_aceptar(mision)
 		_actualizar_signos()
 		return ("%s %s" % [mision.gracias_antes, Personaje.linea("paga")]).strip_edges()
-	# Al medico y el reparto de agua se salen por la reja: hasta que se abra (la guardia del padre Chuy) no se ofrecen
-	if not mision.pasos.is_empty() and (mision.pasos[0].lugar == "clinica" or _reparto_afuera(mision.pasos[0])) \
-			and _colonia_actual() == "santa_mugre" \
-			and not Misiones.reja_abierta():
-		return TEXTO_REJA_ANTES if mision.pasos[0].lugar == "clinica" else TEXTO_REJA_REPARTO
 	if not v["visto"]:
 		v["visto"] = true
 		var saludo: String = "" if mision.abierto_de_noche else Personaje.linea("vecino")
@@ -491,6 +519,40 @@ func _hablar(i: int) -> String:
 	if falta != "" and _supervivencia:
 		_supervivencia.avisar(TEXTO_HORA % [Personaje.nombre, falta])
 	return mision.aceptada
+
+
+# La regla unica de "se ofrece" (Misiones.por_que_no) mas lo que depende de esta escena: en Santa Mugre, lo que sale
+# por la reja no se ofrece hasta abrirla. "" si se ofrece. De aqui salen el "!", lo que dice el dador y la guia
+func _por_que_no(mision: MisionData) -> String:
+	var no := Misiones.por_que_no(mision)
+	if no == "" and (_espera_la_reja(mision) or (_entrega_afuera_de_la_colonia(mision) and not Misiones.reja_abierta())):
+		return NO_REJA
+	return no
+
+
+func _linea_de_no(mision: MisionData, no: String) -> String:
+	match no:
+		Misiones.NO_ACEPTADA:
+			return mision.recuerda
+		Misiones.NO_HECHA, Misiones.NO_PREMIO:
+			return mision.despedida
+		Misiones.NO_HORA:
+			return TEXTO_DE_NOCHE if mision.hora_oferta == MisionData.HoraOferta.NOCHE and not Misiones.es_noche else TEXTO_TARDE
+		Misiones.NO_REQUIERE:
+			# La cadena de la mafia: sin la entrega de antes, este puntero no te conoce
+			if mision.requiere.begins_with(Misiones.JEFE):
+				return TEXTO_JEFE_ANTES
+			return TEXTO_NO_TE_CONOZCO if mision.requiere.begins_with(Misiones.MAFIA) else TEXTO_NADA
+		Misiones.NO_TUTORIAL:
+			var sigue := Misiones.siguiente_tutorial()
+			return TEXTO_TUTORIAL % sigue.nombre if sigue else TEXTO_NADA
+		Misiones.NO_OCUPADO:
+			return TEXTO_OCUPADO
+		NO_REJA:
+			if _entrega_afuera_de_la_colonia(mision):
+				return TEXTO_PUNTO_REJA
+			return TEXTO_REJA_ANTES if mision.pasos[0].lugar == "clinica" else TEXTO_REJA_REPARTO
+	return TEXTO_NADA
 
 
 # El id del jefe suelto si la mision empieza por matarlo (JEFE_CALLE), si no ""
@@ -585,17 +647,46 @@ func _sale_por_la_reja(mision: MisionData) -> bool:
 
 
 func _actualizar_signos() -> void:
+	_actualizar_lista()
 	Misiones.puntos_vistos = _puntos_conocidos()
 	Misiones.dadores.clear()
 	for v: Dictionary in vecinos:
 		var mision: MisionData = v["mision"]
-		var con_trabajo: bool = Misiones.disponible(mision)
+		var con_trabajo := _por_que_no(mision) == ""
 		var esperando: bool = Misiones.activa == mision and Misiones.paso().tipo == PasoMision.Tipo.ENTREGAR
 		(v["signo"] as Label3D).visible = con_trabajo or esperando
-		# Su inicial en los mapas mientras ofrece (de noche no esta)
-		if con_trabajo and mision.inicial != "" and (v["nodo"] as Node3D).is_inside_tree():
+		# "?" = te esta esperando para que le entregues; "!" = tiene trabajo (como los RPG)
+		(v["signo"] as Label3D).text = "?" if esperando and not con_trabajo else "!"
+		# En los mapas mientras ofrece: las principales con la letra de quien la da, los encargos con "!" (como GTA)
+		if con_trabajo and (v["nodo"] as Node3D).is_inside_tree():
 			var lugar: Vector3 = v["lugar"]
-			Misiones.dadores.append([Vector2(lugar.x, lugar.z), mision.inicial])
+			var letra := mision.inicial if mision.principal and mision.inicial != "" else "!"
+			Misiones.dadores.append([Vector2(lugar.x, lugar.z), letra])
+	if Misiones.activa == null and _flecha != null:
+		_guiar_al_tutorial()
+
+
+func _actualizar_lista() -> void:
+	if _lista_hud == null:
+		return
+	_lista_hud.text = texto_lista()
+	_lista_hud.visible = _lista_hud.text != ""
+
+
+# El texto de la lista: solo la mision actual (JJ, 2026-12-05: la lista entera estorbaba). En el tutorial, "Tu primer
+# dia 3/9" y la que sigues (o la que toca); despues, la que sigues. Sin nada, vacio
+func texto_lista() -> String:
+	if Misiones.en_tutorial() and _colonia_actual() == "santa_mugre":
+		var hechas := 0
+		for id: String in Misiones.TUTORIAL:
+			var m := Misiones.por_id(id)
+			if m and Misiones.hecha_siempre(m):
+				hechas += 1
+		var actual: MisionData = Misiones.activa if Misiones.activa else Misiones.siguiente_tutorial()
+		return "%s %d/%d\n> %s" % [LISTA_TUTORIAL, hechas, Misiones.TUTORIAL.size(), actual.nombre if actual else ""]
+	if Misiones.activa:
+		return "> %s" % Misiones.activa.nombre
+	return ""
 
 
 # De noche no estan: se quitan del arbol y regresan al amanecer
@@ -608,8 +699,9 @@ func _anochecio() -> void:
 			_empezar_evento_reja.call_deferred()
 	for v: Dictionary in vecinos:
 		var npc: Node3D = v["nodo"]
-		# Los puntos de la mafia no cierran
-		if (v["mision"] as MisionData).abierto_de_noche:
+		# Los puntos de la mafia no cierran, y los que ofrecen de noche (Chava y su tinaco) se quedan
+		var de_noche: MisionData = v["mision"]
+		if de_noche.abierto_de_noche or de_noche.hora_oferta != MisionData.HoraOferta.DIA:
 			continue
 		if npc.is_inside_tree():
 			npc.set("_player_inside", false)
@@ -657,8 +749,12 @@ func _cambio() -> void:
 		_quitar_caja_suelo()
 		Misiones.hay_objetivo = false
 		_flecha.visible = false
+		_guiar_al_tutorial()
 		return
+	_guia = {}
+	Misiones.objetivo_letra = ""
 	_ajustar_carga(paso)
+	_restaurar_carga()
 	match paso.tipo:
 		PasoMision.Tipo.TENER_OBJETOS:
 			_apuntar(_tienda(paso.lugar))
@@ -706,6 +802,32 @@ func _cambio() -> void:
 				_poner_perro()
 
 
+# Sin mision activa, en Santa Mugre y de dia: la flecha al que da la primera del tutorial que falte
+func _guiar_al_tutorial() -> void:
+	_guia = {}
+	Misiones.objetivo_letra = ""
+	if _colonia_actual() != "santa_mugre":
+		return
+	var sigue := Misiones.siguiente_tutorial() if Misiones.en_tutorial() else null
+	for v: Dictionary in vecinos:
+		if sigue != null and v["mision"] == sigue and (v["nodo"] as Node3D).is_inside_tree() and _por_que_no(sigue) == "":
+			_guia = v
+			_apuntar(v["lugar"])
+			# En los mapas parpadea su letra en vez del rombo rojo (docs/diseno-progresion.md 5)
+			Misiones.objetivo_letra = sigue.inicial if sigue.principal and sigue.inicial != "" else "!"
+			return
+	# Ya no queda ninguna (o oscurecio): sin flecha
+	Misiones.hay_objetivo = false
+	_flecha.visible = false
+
+
+func _en_casa_propia() -> bool:
+	for casa in get_tree().get_nodes_in_group("casa_propia"):
+		if casa.has_method("adentro") and casa.adentro():
+			return true
+	return false
+
+
 # JEFE_CALLE: al jefe si anda afuera (la cucarrata, de noche y con el jugador cerca); si no, al area donde
 # deambula. En la colonia no hay a donde apuntar
 func _apuntar_al_jefe() -> void:
@@ -720,12 +842,22 @@ func _apuntar_al_jefe() -> void:
 		_apuntar(calle.centro_zona(), calle.radio_zona())
 
 
-func _apuntar(donde: Vector3, radio := 0.0) -> void:
+func _apuntar(donde: Vector3, radio := 0.0, objeto := false) -> void:
 	Misiones.hay_objetivo = true
 	Misiones.objetivo = Vector2(donde.x, donde.z)
 	Misiones.objetivo_radio = radio
-	_flecha.visible = radio == 0.0
+	# Una cosa de la mision (la pelota, las latas...) lleva su haz de luz (_con_haz): la flecha amarilla es la de
+	# entrar a un lugar y confundia (JJ, 2026-12-05)
+	_flecha.visible = radio == 0.0 and not objeto
 	_flecha.global_position = donde
+
+
+# El haz de luz de las bolsas de Takis especiales (WorldItem) sobre una cosa de la mision, para que se vea de lejos
+func _con_haz(nodo: Node3D) -> void:
+	var haz := EfectosPixel.cuadro_bucle("haz", PiezaMapa.HAZ_ESCALA, PiezaMapa.HAZ_ALFA)
+	if haz:
+		haz.name = "Haz"
+		nodo.add_child(haz)
 
 
 func _lugar_de_vecino(mision: MisionData) -> Vector3:
@@ -743,6 +875,7 @@ func _tienda(lugar: String, afuera := false) -> Vector3:
 	var desde := _lugar_de_vecino(Misiones.activa)
 	var mejor := desde
 	var cerca := INF
+	_tienda_nombre = ""
 	for p: Dictionary in _tiendas:
 		if afuera and MuroColonia.adentro(get_tree(), Vector3(float(p["x"]), 0.0, float(p["z"]))):
 			continue
@@ -753,6 +886,7 @@ func _tienda(lugar: String, afuera := false) -> Vector3:
 			if d < cerca:
 				cerca = d
 				mejor = Vector3(en.x, desde.y, en.y)
+				_tienda_nombre = String(p.get("nombre", ""))
 	# Los negocios que solo son una flecha de la colonia del mapa en Blender (la tortilleria)
 	if cerca == INF and not afuera:
 		for puerta: Dictionary in Colonia.puertas:
@@ -803,8 +937,17 @@ func _poner_punto_mafia(paso: PasoMision) -> void:
 
 
 # El reparto de agua a pie (cargando, a casas al azar): siempre afuera. Garrafones y la medicina (VISITAR) no
+# Las entregas a casas (el agua, los garrafones, la medicina) son de afuera: adentro de las fortalezas no se
+# escogen casas, asi que en una colonia la flecha va a la salida y no se ofrecen hasta abrir la reja (JJ, 2026-12-04:
+# los garrafones en Santa Mugre no marcaban nada)
+# Al medico y las entregas a casas se salen por la reja: en Santa Mugre, hasta que se abra no se ofrecen
+func _espera_la_reja(mision: MisionData) -> bool:
+	return not mision.pasos.is_empty() and (mision.pasos[0].lugar == "clinica" or _reparto_afuera(mision.pasos[0])) \
+			and _colonia_actual() == "santa_mugre" and not Misiones.reja_abierta()
+
+
 func _reparto_afuera(paso: PasoMision) -> bool:
-	return paso.tipo == PasoMision.Tipo.LLEVAR_CARGA and paso.lugar == "casas"
+	return paso.lugar == "casas" and (paso.tipo == PasoMision.Tipo.LLEVAR_CARGA or paso.tipo == PasoMision.Tipo.VISITAR)
 
 
 func _salida_cercana() -> Vector3:
@@ -868,8 +1011,8 @@ func _llegar_a(area: Area3D) -> void:
 	if not Misiones.en_hora() or not _puntos.has(area):
 		return
 	var paso_actual := Misiones.paso()
-	# La caja de la mafia se entrega en brazos: si la dejaste tirada, no cuenta
-	if paso_actual and paso_actual.soltable and is_instance_valid(_caja_suelo):
+	# Lo que se carga se entrega en brazos: si lo dejaste tirado, no cuenta
+	if paso_actual and is_instance_valid(_caja_suelo):
 		if _supervivencia:
 			_supervivencia.avisar(TEXTO_FALTA_CAJA)
 		return
@@ -1217,6 +1360,8 @@ func _poner_perro() -> void:
 	_perro.global_position = _perro_lugar
 	Gente.poner_modelo(_perro, PERRO, ALTO_PERRO)
 	_perro.set("al_recoger", _perro_recogido)
+	if _perro_de and _perro_de.id == PERRO_TUTORIAL:
+		_perro.set("que", "al Birrias")
 	_voz_perro = AudioStreamPlayer3D.new()
 	_voz_perro.position.y = 0.5
 	_voz_perro.max_distance = PERRO_OIDO
@@ -1225,6 +1370,8 @@ func _poner_perro() -> void:
 	_ladra_en = 0.5
 	# El circulo no esta centrado en el: hay que buscar y oir
 	var corrido := Vector2.from_angle(randf() * TAU) * randf() * PERRO_BUSCAR * 0.7
+	if _perro_de and _perro_de.id == PERRO_TUTORIAL:
+		corrido = Vector2.ZERO   # el del tutorial no se busca: la flecha va a la plaza
 	_apuntar(_perro_lugar + Vector3(corrido.x, 0.0, corrido.y), PERRO_BUSCAR)
 
 
@@ -1240,6 +1387,9 @@ func _marca(lugar: String) -> Variant:
 # Las piezas de la antena: en el mapa grande y de a una por lugar (en la colonia de Blender no estan); al
 # acercarte salen unos zombis sueltos. Cada una recogida cuenta y paga (Misiones.pieza_recogida)
 func _poner_piezas(paso: PasoMision) -> void:
+	if _de_colonia(paso.lugar):
+		_poner_piezas_colonia(paso)
+		return
 	var papeles := paso.lugar == "papeles_decreto"
 	# Los papeles necesitan el palacio armado (FortalezasMapa); si aun no, los pone _apuntar_a_pieza en cuanto este
 	if not _piezas.is_empty() or get_tree().get_first_node_in_group("colonia") != null \
@@ -1281,7 +1431,111 @@ func _pieza_recogida(pieza: Node3D) -> void:
 
 
 func _de_piezas(lugar: String) -> bool:
-	return lugar == "piezas_antena" or lugar == "papeles_decreto"
+	return lugar == "piezas_antena" or lugar == "papeles_decreto" or _de_colonia(lugar)
+
+
+# Las del tutorial en la colonia (RECOGER con lugar "<tipo>:<marca>"): "latas" (tumbarlas con la resortera),
+# "costales" (pegarles `cuantos` veces) y "chatarra" (levantar los montones: dan tiliches), junto a esa marca
+func _de_colonia(lugar: String) -> bool:
+	return lugar.begins_with("latas:") or lugar.begins_with("costales:") or lugar.begins_with("chatarra:")
+
+
+func _poner_piezas_colonia(paso: PasoMision) -> void:
+	if not _piezas.is_empty() and _piezas_de == Misiones.activa:
+		_apuntar_a_pieza()
+		return
+	_quitar_piezas()
+	var tipo := paso.lugar.get_slice(":", 0)
+	var marca: Variant = _marca("marca:" + paso.lugar.get_slice(":", 1))
+	if marca == null:
+		return
+	_piezas_de = Misiones.activa
+	var centro := (marca as Transform3D).origin
+	var faltan := paso.cuantos - Misiones.visitados
+	var lugares: Array[Vector3] = []
+	match tipo:
+		"latas":
+			# En fila, a LATAS_DISTANCIA del que las pone, en el piso libre que se vea desde ahi
+			var base := _lugar_libre(centro, LATAS_DISTANCIA, [])
+			var lado := Vector3.UP.cross(base - centro).normalized()
+			for i in faltan:
+				lugares.append(_al_piso(base + lado * (i - (faltan - 1) / 2.0) * LATAS_ENTRE))
+		"costales":
+			for i in COSTALES:
+				lugares.append(_lugar_libre(centro, COSTALES_DISTANCIA, lugares))
+		"chatarra":
+			for i in faltan:
+				lugares.append(_lugar_libre(centro, CHATARRA_DISTANCIA + i * 6.0, lugares))
+	for i in lugares.size():
+		var pieza: Node3D
+		if tipo == "chatarra":
+			pieza = load("res://scripts/map/CosaMision.gd").new()
+			pieza.set("que", "el fierro viejo")
+			pieza.add_child(_modelo_pieza(0))
+			pieza.set("al_recoger", _chatarra_recogida.bind(pieza, i))
+		else:
+			pieza = BlancoTutorial.new()
+			pieza.tipo = "lata" if tipo == "latas" else "costal"
+			pieza.al_golpe = _blanco_golpeado.bind(pieza)
+		add_child(pieza)
+		pieza.global_position = lugares[i]
+		_con_haz(pieza)
+		_piezas.append(pieza)
+		_piezas_zombis.append(true)
+	_apuntar_a_pieza()
+
+
+# Un tiro a una lata o un golpe a un costal: cuenta para el paso (Misiones.pieza_recogida)
+func _blanco_golpeado(pieza: BlancoTutorial) -> void:
+	if pieza.tipo == "lata":
+		_piezas.erase(pieza)
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			if is_instance_valid(pieza):
+				pieza.queue_free())
+	Misiones.pieza_recogida()
+	_apuntar_a_pieza()
+
+
+# Un monton de fierro viejo del yonke: los tiliches sueltos para tu primera pieza (CHATARRA_DA, en orden: con los
+# tres se juntan los 4 de hule y 2 de tela de los tenis del tianguis, Recetas)
+func _chatarra_recogida(pieza: Node3D, i: int) -> void:
+	var tiliches := get_node_or_null("/root/Tiliches")
+	if tiliches:
+		tiliches.dar_varios(CHATARRA_DA[i % CHATARRA_DA.size()])
+	_pieza_recogida(pieza)
+
+
+# Un punto del piso libre a `distancia` de `centro` que se vea desde ahi (sin pared en medio) y lejos de `otros`:
+# prueba OCHO direcciones; si ninguna sirve, la primera
+func _lugar_libre(centro: Vector3, distancia: float, otros: Array[Vector3]) -> Vector3:
+	var espacio := get_world_3d().direct_space_state
+	var primero := Vector3.INF
+	for k in DIRECCIONES:
+		var hacia := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / DIRECCIONES)
+		var punto := centro + hacia * distancia
+		var ojos := centro + Vector3.UP * 1.2
+		var rayo := PhysicsRayQueryParameters3D.create(ojos, punto + Vector3.UP * 1.2, 1)
+		rayo.exclude = [_jugador.get_rid()]
+		var piso := _al_piso(punto)
+		if primero == Vector3.INF:
+			primero = piso
+		if espacio.intersect_ray(rayo) or absf(piso.y - centro.y) > 1.0:
+			continue
+		var lejos := true
+		for otro in otros:
+			if otro.distance_to(piso) < 2.0:
+				lejos = false
+		if lejos:
+			return piso
+	return primero
+
+
+# El piso bajo un punto (o el punto si no hay piso)
+func _al_piso(punto: Vector3) -> Vector3:
+	var rayo := PhysicsRayQueryParameters3D.create(punto + Vector3.UP * 3.0, punto + Vector3.DOWN * 6.0, 1)
+	rayo.exclude = [_jugador.get_rid()]
+	var pego := get_world_3d().direct_space_state.intersect_ray(rayo)
+	return pego.position if pego else punto
 
 
 func _apuntar_a_pieza() -> void:
@@ -1302,7 +1556,7 @@ func _apuntar_a_pieza() -> void:
 		var d := pieza.global_position.distance_to(_jugador.global_position)
 		if d < mas_cerca:
 			mas_cerca = d
-			_apuntar(pieza.global_position)
+			_apuntar(pieza.global_position, 0.0, true)
 
 
 # Al acercarte a una pieza salen unos zombis sueltos junto a ella (una vez por pieza)
@@ -1407,27 +1661,34 @@ func _poner_cosa(paso: PasoMision) -> void:
 	add_child(_perro)
 	_perro.global_position = donde
 	_perro.set("al_recoger", _perro_recogido)
-	_apuntar(donde)
+	_con_haz(_perro)
+	_apuntar(donde, 0.0, true)
 
 
 static func _pelota() -> MeshInstance3D:
 	var malla := SphereMesh.new()
-	malla.radius = 0.11
-	malla.height = 0.22
+	# Grande y naranja: blanca de 22 cm no se veia en la azotea (JJ, 2026-12-05)
+	malla.radius = 0.2
+	malla.height = 0.4
 	malla.radial_segments = 8
 	malla.rings = 4
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.95, 0.95, 0.9)
+	material.albedo_color = Color(1.0, 0.45, 0.1)
 	malla.material = material
 	var pelota := MeshInstance3D.new()
 	pelota.mesh = malla
-	pelota.position.y = 0.11
+	pelota.position.y = 0.2
 	return pelota
 
 
 func _lugar_perro() -> Vector3:
 	if perro_fijo != Vector3.INF:
 		return perro_fijo
+	# El Birrias del tutorial (JJ, 2026-12-05): siempre echado junto al tinaco de la Virgen, para que lo veas sin
+	# que nadie te lo explique antes de la guardia de la reja (el padre Chuy te lo cuenta despues)
+	var fija: Variant = _marca(PERRO_TUTORIAL_MARCA) if Misiones.activa and Misiones.activa.id == PERRO_TUTORIAL else null
+	if fija != null:
+		return _al_piso((fija as Transform3D).origin)
 	var desde := _lugar_de_vecino(Misiones.activa)
 	var opciones := []
 	for p: Dictionary in _postes:
@@ -1445,6 +1706,10 @@ func _perro_recogido() -> void:
 	_perro = null
 	_voz_perro = null
 	cuerpo.get_parent().remove_child(cuerpo)
+	# El haz de luz era para encontrarla: en brazos no
+	var haz := cuerpo.get_node_or_null("Haz")
+	if haz:
+		haz.free()
 	_carga_item = null
 	_cosa_en_manos = true
 	# Con la cosa en brazos no se cambia de mision en el diario
@@ -1457,7 +1722,8 @@ func _perro_recogido() -> void:
 
 # El `carga` del paso, solo a su hora: la medicina de noche no se carga todo el dia
 func _ajustar_carga(paso: PasoMision) -> void:
-	if _cosa_en_manos:
+	# Lo que soltaste se queda en el piso (Misiones.carga_suelta): no se vuelve a cargar solo
+	if _cosa_en_manos or not Misiones.carga_suelta.is_empty():
 		return
 	var quiere: InventoryItemData = paso.carga if paso and Misiones.en_hora() else null
 	# La caja tirada en el piso es de este paso: hasta que la levantes, las manos van vacias
@@ -1486,26 +1752,155 @@ func _marcar_carga(soltable: bool, ilegal: bool) -> void:
 	_jugador.set_meta("carga_ilegal", ilegal)
 
 
-# El clic de ataque con la caja en brazos (Player.pidio_soltar_carga): queda a tus pies y se levanta con Espacio
+# El clic o el Espacio con algo en brazos (Player.pidio_soltar_carga): queda a tus pies y se levanta con Espacio.
+# Cualquier carga (JJ, 2026-12-05): la del paso (garrafones, la caja, la medicina) o la cosa recogida (la pelota)
 func _soltar_caja_al_piso() -> void:
 	var paso := Misiones.paso()
-	if _carga_item == null or paso == null or not paso.soltable:
+	if paso == null or Misiones.activa == null:
 		return
-	var item := _carga_item
-	_jugador.soltar_carga()
-	_carga_item = null
-	_caja_suelo = load("res://scripts/map/CosaMision.gd").new()
-	_caja_suelo.set("que", "la caja")
-	_caja_suelo.add_child(item.crear_modelo(0.5))
-	add_child(_caja_suelo)
-	_caja_suelo.global_position = _jugador.global_position + Vector3.DOWN * 1.0
-	_caja_suelo.set("al_recoger", _caja_levantada)
+	var modelo: Node3D = null
+	var es_cosa := _cosa_en_manos
+	var que := "eso"
+	if _cosa_en_manos:
+		modelo = _jugador.dejar_carga() if _jugador.has_method("dejar_carga") else null
+		_cosa_en_manos = false
+		if modelo:
+			que = String(modelo.get_meta("que", modelo.get("que") if modelo.get("que") else "eso"))
+	elif _carga_item:
+		que = _carga_item_nombre(_carga_item)
+		_jugador.soltar_carga()
+		_carga_item = null
+	if not es_cosa and que == "eso":
+		return
+	var donde := _jugador.global_position + Vector3.DOWN * 1.0
+	Misiones.carga_suelta = {"mision": Misiones.activa.id, "escena": _escena_actual(), "colonia": PasoColonia.colonia,
+		"pos": donde, "desde": Time.get_ticks_msec(), "cosa": es_cosa, "que": que}
+	_poner_suelto(modelo, que, donde)
 	_caja_de = paso
 
 
-func _caja_levantada() -> void:
+func _carga_item_nombre(item: InventoryItemData) -> String:
+	return item.item_name.to_lower() if item and item.item_name != "" else "la caja"
+
+
+func _escena_actual() -> String:
+	var escena := get_tree().current_scene
+	return escena.scene_file_path if escena else ""
+
+
+# Lo que soltaste, en el piso: con su haz de luz y un punto en el minimapa para que no se pierda (JJ, 2026-12-05).
+# Al levantarlo (Espacio) regresa a tus brazos sin volver a contar el paso. `modelo` null: se arma de la mision
+func _poner_suelto(modelo: Node3D, que: String, donde: Vector3) -> void:
 	_quitar_caja_suelo()
-	_ajustar_carga(Misiones.paso())
+	if modelo == null:
+		modelo = _modelo_suelto()
+	if modelo == null:
+		return
+	_caja_suelo = load("res://scripts/map/CosaMision.gd").new()
+	_caja_suelo.set("que", que)
+	_caja_suelo.add_to_group("marca_minimapa")
+	add_child(_caja_suelo)
+	_caja_suelo.global_position = donde
+	_caja_suelo.add_child(modelo)
+	modelo.position = Vector3.ZERO
+	modelo.rotation = Vector3.ZERO
+	_con_haz(_caja_suelo)
+	_caja_suelo.set("al_recoger", _caja_levantada)
+
+
+# El modelo de lo soltado cuando hay que armarlo otra vez (otra escena): la cosa recogida o la carga del paso
+func _modelo_suelto() -> Node3D:
+	if Misiones.carga_suelta.get("cosa", false):
+		return _modelo_cosa()
+	var paso := Misiones.paso()
+	return paso.carga.crear_modelo(0.5) if paso and paso.carga else null
+
+
+# La cosa que recogio el paso RECOGER anterior (la pelota, el costal de chiles, el perro), para cargarla otra vez
+# despues de cambiar de escena o al levantarla. null si el paso anterior no fue recoger una cosa
+func _modelo_cosa() -> Node3D:
+	var recoger := _recoger_anterior()
+	if recoger == null:
+		return null
+	var cosa := Node3D.new()
+	if not recoger.objetos.is_empty():
+		cosa.set_meta("que", recoger.objetos[0].item_name.to_lower())
+		cosa.add_child(recoger.objetos[0].crear_modelo(0.3))
+	elif recoger.lugar.begins_with("marca:"):
+		cosa.set_meta("que", "la pelota")
+		cosa.add_child(_pelota())
+	else:
+		cosa.set_meta("que", "al perro")
+		Gente.poner_modelo(cosa, PERRO, ALTO_PERRO)
+	return cosa
+
+
+func _recoger_anterior() -> PasoMision:
+	if Misiones.activa == null or Misiones.indice_paso == 0:
+		return null
+	var antes: PasoMision = Misiones.activa.pasos[Misiones.indice_paso - 1]
+	if antes.tipo != PasoMision.Tipo.RECOGER or _de_piezas(antes.lugar):
+		return null
+	return antes
+
+
+# Al entrar a la escena o cambiar de paso: lo soltado de la mision que sigues vuelve a donde lo dejaste (si es esta
+# escena), y si traias en brazos la cosa recogida (ibas a entregarla), la sigues trayendo
+func _restaurar_carga() -> void:
+	var suelta: Dictionary = Misiones.carga_suelta
+	var activa := Misiones.activa
+	if not suelta.is_empty():
+		if activa == null or suelta.get("mision") != activa.id:
+			return
+		if suelta.get("escena") == _escena_actual() and suelta.get("colonia") == PasoColonia.colonia \
+				and not is_instance_valid(_caja_suelo):
+			_poner_suelto(null, String(suelta.get("que", "eso")), suelta["pos"])
+			_caja_de = Misiones.paso()
+		return
+	var paso := Misiones.paso()
+	if paso and paso.tipo == PasoMision.Tipo.ENTREGAR and not _cosa_en_manos and _recoger_anterior() != null:
+		var cosa := _modelo_cosa()
+		if cosa:
+			_cosa_en_manos = true
+			_perro_de = activa
+			Misiones.manos_ocupadas = true
+			_jugador.cargar(cosa)
+
+
+# Lo soltado se pierde si no lo levantas en CARGA_PIERDE s: la mision vuelve a empezar (Misiones.reiniciar_mision)
+func _revisar_suelta() -> String:
+	var suelta: Dictionary = Misiones.carga_suelta
+	if suelta.is_empty():
+		return ""
+	var queda := CARGA_PIERDE - (Time.get_ticks_msec() - int(suelta["desde"])) / 1000.0
+	if queda > 0.0:
+		return TEXTO_SE_PIERDE % [String(suelta.get("que", "eso")), ceili(queda)]
+	var mision := Misiones.por_id(String(suelta.get("mision", "")))
+	_quitar_caja_suelo()
+	Misiones.carga_suelta = {}
+	if mision:
+		var quien := mision.quien if mision.quien != "" else mision.nombre
+		Misiones.reiniciar_mision(mision, TEXTO_SE_PERDIO % [String(suelta.get("que", "eso")), quien])
+	return ""
+
+
+func _caja_levantada() -> void:
+	var era_cosa: bool = Misiones.carga_suelta.get("cosa", false)
+	Misiones.carga_suelta = {}
+	var envoltura := _caja_suelo
+	_caja_suelo = null
+	if era_cosa and is_instance_valid(envoltura):
+		for hijo in envoltura.get_children():
+			if hijo is Node3D and not hijo is Area3D and not hijo is Label3D and hijo.name != "Haz":
+				envoltura.remove_child(hijo)
+				_cosa_en_manos = true
+				_perro_de = Misiones.activa
+				_jugador.cargar(hijo)
+				break
+	if is_instance_valid(envoltura):
+		envoltura.queue_free()
+	if not era_cosa:
+		_ajustar_carga(Misiones.paso())
 	# Si la levantas ya parado en la puerta del punto, ahi mismo cuenta
 	for area in _puntos.duplicate():
 		if is_instance_valid(area) and area.overlaps_body(_jugador):
@@ -1521,6 +1916,8 @@ func _quitar_caja_suelo() -> void:
 func _soltar_carga() -> void:
 	if _carga_item or _cosa_en_manos:
 		_jugador.soltar_carga()
+	_quitar_caja_suelo()
+	Misiones.carga_suelta = {}
 	_marcar_carga(false, false)
 	_carga_item = null
 	_cosa_en_manos = false
@@ -1549,8 +1946,29 @@ func _termino(mision: MisionData, exito: bool, texto: String) -> void:
 	if exito and mision.ensena != "" and _campana:
 		Misiones.ataques_de_campana()
 		texto = "%s\n%s" % [texto, APRENDISTE.get(mision.ensena, "")]
+	_rotar_marcas()
+	# En el tutorial: quien te busca para la que sigue (docs/diseno-progresion.md 5)
+	if exito and Misiones.en_tutorial():
+		var sigue := Misiones.siguiente_tutorial()
+		if sigue:
+			texto = "%s\n%s" % [texto, TEXTO_TE_BUSCA % (sigue.quien if sigue.quien != "" else sigue.nombre)]
 	if _supervivencia:
 		_supervivencia.avisar(texto)
+	_actualizar_signos()
+
+
+# Las marcas con varias misiones (el profe: la pelota y luego el tiro al blanco; Sofia; el chofer): al cumplir una,
+# su dador pasa a dar la que sigue (_dador_de_su_marca), sin esperar a recargar la escena
+func _rotar_marcas() -> void:
+	for v: Dictionary in vecinos:
+		var actual: MisionData = v["mision"]
+		if not actual.donde.begins_with("marca:") or _dador_de_su_marca(actual):
+			continue
+		for otra: MisionData in Misiones.todas:
+			if otra.donde == actual.donde and _dador_de_su_marca(otra):
+				v["mision"] = otra
+				v["visto"] = false
+				break
 
 
 func _entrega(pesos: int) -> void:
@@ -1648,8 +2066,17 @@ func _process(delta: float) -> void:
 	var paso := Misiones.paso()
 	if paso == null:
 		_texto.text = ""
+		if not _guia.is_empty():
+			_texto.text = TEXTO_GUIA % (_guia["mision"] as MisionData).nombre
+			# En tu casa (armada muy arriba) la flecha de la calle no se ve: solo el texto y el minimapa
+			_flecha.visible = not _en_casa_propia()
 		return
 	var linea := paso.texto
+	var suelta := _revisar_suelta()
+	if suelta != "":
+		linea += "\n" + suelta
+	if Misiones.paso() != paso:
+		return   # se perdio lo soltado y la mision se reinicio
 	# Los papeles del Decreto: la flecha va a la cortina (en cuanto se arma su celda) y, abierta, a los papeles
 	if paso.lugar == "papeles_decreto":
 		_apuntar_a_pieza()
@@ -1663,6 +2090,12 @@ func _process(delta: float) -> void:
 	elif paso.tipo == PasoMision.Tipo.RECOGER and _de_piezas(paso.lugar):
 		linea += " (%d/%d)" % [Misiones.visitados, Misiones.meta_visitas]
 		_revisar_piezas()
+	elif (paso.tipo == PasoMision.Tipo.TENER_OBJETOS or paso.tipo == PasoMision.Tipo.ENTREGAR) and paso.objetos.size() > 1:
+		var lleva := Misiones.avance_objetos(paso)
+		linea += " (%d/%d)" % [lleva.x, lleva.y]
+	# A cual de las tiendas de ese giro va la flecha (hay varios abarrotes; JJ no supo a cual ir, 2026-12-05)
+	if paso.tipo == PasoMision.Tipo.TENER_OBJETOS and _tienda_nombre != "":
+		linea += "\n" + TEXTO_TIENDA % _tienda_nombre
 	elif paso.tipo == PasoMision.Tipo.ESCOLTAR:
 		_revisar_escolta(paso)
 	elif paso.tipo == PasoMision.Tipo.CAMIONETA:
@@ -1699,6 +2132,18 @@ func _armar_pantalla() -> void:
 	_texto.add_theme_color_override("font_outline_color", Color.BLACK)
 	_texto.add_theme_constant_override("outline_size", 4)
 	capa.add_child(_texto)
+	# La lista: "Tu primer dia" en el tutorial, "Lo que sigue" (las aceptadas) despues (docs/diseno-progresion.md 6)
+	_lista_hud = Label.new()
+	_lista_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	_lista_hud.offset_left = 8.0
+	_lista_hud.add_theme_font_size_override("font_size", 12)
+	_lista_hud.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
+	_lista_hud.add_theme_color_override("font_outline_color", Color.BLACK)
+	_lista_hud.add_theme_constant_override("outline_size", 4)
+	capa.add_child(_lista_hud)
+	var pistas := Pistas.new()
+	pistas.name = "Pistas"
+	add_child(pistas)
 	_voz = AudioStreamPlayer.new()
 	add_child(_voz)
 

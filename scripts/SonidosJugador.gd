@@ -154,7 +154,8 @@ func _aliento(delta: float) -> void:
 	var salud := get_node_or_null("/root/Salud")
 	var fraccion := float(salud.vida) / float(salud.vida_max) if salud and salud.vida > 0 else 1.0
 	var poca_vida := fraccion <= ALIENTO_VIDA
-	var quiere := _sin_aire or poca_vida
+	# Correr ya no te deja sin aire (JJ, 2026-12-05: correr no gasta estamina y el jadeo molestaba); solo la poca vida
+	var quiere := poca_vida
 	# Con mas vida perdida, mas fuerte (de ALIENTO_DB.x a .y)
 	var grave := clampf((ALIENTO_VIDA - fraccion) / ALIENTO_VIDA, 0.0, 1.0) if poca_vida else 0.0
 	var meta := lerpf(ALIENTO_DB.x, ALIENTO_DB.y, grave) if quiere else ALIENTO_APAGADO

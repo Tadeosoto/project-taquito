@@ -34,6 +34,7 @@ const GROSOR := 0.2
 const REQUERIDOS := ["Camara", "Mostrador", "Vendedor"]
 # Una de cada tantas bolsas de Takis trae tazo (propuesta de AG, Tazos.gd)
 const TAKIS := "res://resources/productos/takis.tres"
+const TEXTO_FIADO := "No te alcanza, pero es pa'l encargo: llévate %s, luego me pagan."
 const TAKIS_TAZO := "res://resources/productos/takis_tazo.tres"
 const BOLSA_PROBABILIDAD := 1.0 / 8.0   # sin el autoload; la de verdad es Tazos.probabilidad_bolsa() (Buena racha)
 # Cuanto se puede voltear con el mouse (grados, con la camara de 62 grados; con menos
@@ -351,9 +352,15 @@ func _comprar() -> void:
 		precio = producto.precio
 	else:
 		precio = roundi(producto.precio * _factor())
+	# Lo que te encargaron y no te alcanza: te lo fian (Misiones.falta_para_misiones; nada traba una mision)
+	var fiado := false
 	if (cartera.agua if en_agua else cartera.pesos) < precio:
-		_ui.decir("No te alcanza.", 1.5)
-		return
+		var misiones := get_node_or_null("/root/Misiones")
+		if en_agua or en_carrera or misiones == null or misiones.falta_para_misiones(producto) <= 0:
+			_ui.decir("No te alcanza.", 1.5)
+			return
+		fiado = true
+		precio = 0
 	# Lo que se vende llenando algo que traes (la gasolina, en una botella vacia): sin eso no hay
 	# venta, y ocupa el lugar de lo que se gasta
 	var hueco: int = inventario.items.find(producto.requiere) if producto.requiere else -1
@@ -392,6 +399,8 @@ func _comprar() -> void:
 	var dicho := "Compraste: %s" % producto.item_name
 	if hueco >= 0:
 		dicho = "Te llenaron la botella: %s" % producto.item_name.to_lower()
+	if fiado:
+		dicho = TEXTO_FIADO % producto.item_name.to_lower()
 	_ui.decir("¡Te salió una bolsa especial! Ábrela en el inventario." if especial else dicho, 2.5 if especial else 1.5)
 
 
